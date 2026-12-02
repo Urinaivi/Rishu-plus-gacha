@@ -1,0 +1,25 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { toggleItem, layerUrls, DEFAULT_EQUIPMENT, MAX_ACC, type Equipment } from "../src/lib/avatar/equipment.ts";
+const mk = (id: string, category: any) => ({ id, themeId: "t", name: id, category, rarity: "N" as const, imageUrl: `/${id}.png` });
+const get = (() => { const m = new Map(["top", "bottom", "onepiece", "bf", "bk"].map((x) => [x, mk(x, x === "bf" ? "front_hair" : x === "bk" ? "back_hair" : x)])); return (id: string) => m.get(id); })();
+
+test("前髪と後ろ髪を組み合わせられる", () => {
+  let e: Equipment = { slots: {}, acc: [] };
+  e = toggleItem(e, mk("bf", "front_hair")).eq; e = toggleItem(e, mk("bk", "back_hair")).eq;
+  assert.equal(e.slots.front_hair, "bf"); assert.equal(e.slots.back_hair, "bk");
+});
+test("ワンピース装備中はトップス・ボトムスを非表示、ボディは後ろ髪の上", () => {
+  const e: Equipment = { slots: { back_hair: "bk", top: "top", bottom: "bottom", onepiece: "onepiece" }, acc: [] };
+  assert.deepEqual(layerUrls(e, get), ["/bk.png", "/avatar/base_body.png", "/onepiece.png"]);
+  assert.deepEqual(layerUrls({ slots: { top: "top", bottom: "bottom" }, acc: [] }, get), ["/avatar/base_body.png", "/bottom.png", "/top.png"]);
+});
+test("アクセサリーは最大6個", () => {
+  let e: Equipment = { slots: {}, acc: [] };
+  for (let i = 0; i < 6; i++) e = toggleItem(e, mk("a" + i, "acc")).eq;
+  const r = toggleItem(e, mk("a7", "acc")); assert.ok(r.error); assert.equal(r.eq.acc.length, MAX_ACC);
+});
+test("同じアイテムを選ぶと外れる／初期装備は目口前髪後ろ髪", () => {
+  const e = toggleItem(DEFAULT_EQUIPMENT, mk("x", "top")).eq; assert.equal(toggleItem(e, mk("x", "top")).eq.slots.top, undefined);
+  assert.equal(DEFAULT_EQUIPMENT.slots.eyes, "starter-eyes");
+});

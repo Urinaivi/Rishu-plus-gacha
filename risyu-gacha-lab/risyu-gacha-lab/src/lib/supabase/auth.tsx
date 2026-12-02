@@ -1,0 +1,52 @@
+"use client";
+import { createContext, useContext, useEffect, useState } from "react";
+import type { Session } from "@supabase/supabase-js";
+import { sb, supabaseConfigured } from "./client";
+
+interface Auth { userId: string | null; isAdmin: boolean; signOut: () => void }
+const Ctx = createContext<Auth>({ userId: null, isAdmin: false, signOut: () => {} });
+export const useAuth = () => useContext(Ctx);
+
+function LoginForm() {
+  const [email, setEmail] = useState(""); const [password, setPassword] = useState("");
+  const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
+  const submit = async () => {
+    setBusy(true); setErr("");
+    const { error } = await sb().auth.signInWithPassword({ email: email.trim(), password });
+    setBusy(false);
+    if (error) setErr(error.message.includes("Invalid login") ? "メールアドレスかパスワードが違います" : "ログインできませんでした。通信を確認してください");
+  };
+  const field = "min-h-12 w-full rounded-2xl border-2 border-rose bg-white px-4 text-base";
+  return (
+    <main className="space-y-4 pt-8 text-center">
+      <h1 className="font-pixel text-3xl text-berry">Risyu+ Gacha Lab</h1>
+      <p className="text-sm">管理者から受け取ったアカウントでログインしてください</p>
+      <div className="card space-y-3 p-5">
+        <input className={field} type="email" autoComplete="username" placeholder="メールアドレス" value={email} onChange={(e) => setEmail(e.target.value)} />
+        <input className={field} type="password" autoComplete="current-password" placeholder="パスワード" value={password} onChange={(e) => setPassword(e.target.value)} onKeyDown={(e) => e.key === "Enter" && submit()} />
+        {err && <p role="alert" className="text-sm text-berry">{err}</p>}
+        <button className="btn btn-pink w-full" disabled={busy || !email || !password} onClick={submit}>ログイン</button>
+      </div>
+    </main>
+  );
+}
+
+export function AuthGate({ children }: { children: React.ReactNode }) {
+  const [session, setSession] = useState<Session | null | undefined>(undefined);
+  const [isAdmin, setIsAdmin] = useState(false);
+  useEffect(() => {
+    if (!supabaseConfigured) return;
+    sb().auth.getSession().then(({ data }) => setSession(data.session));
+    const { data } = sb().auth.onAuthStateChange((_e, s) => setSession(s));
+    return () => data.subscription.unsubscribe();
+  }, []);
+  const uid = session?.user.id ?? null;
+  useEffect(() => {
+    if (!uid) { setIsAdmin(false); return; }
+    sb().from("profiles").select("role").eq("id", uid).maybeSingle().then(({ data }) => setIsAdmin(data?.role === "admin")); // 表示用。実際の権限はDB(RLS/RPC)が検証
+  }, [uid]);
+  if (!supabaseConfigured) return <>{children}</>;
+  if (session === undefined) return <p className="p-8 text-center">読み込み中…</p>;
+  if (!session) return <LoginForm />;
+  return <Ctx.Provider value={{ userId: uid, isAdmin, signOut: () => sb().auth.signOut() }}>{children}</Ctx.Provider>;
+}

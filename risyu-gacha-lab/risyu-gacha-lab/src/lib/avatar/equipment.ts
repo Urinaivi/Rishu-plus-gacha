@@ -1,0 +1,33 @@
+// 装備ロジック（純関数）。UI・DBに依存しない。
+import type { Category, Item } from "../gacha/engine";
+
+export const MAX_ACC = 6;
+export interface Equipment { slots: Partial<Record<Category, string>>; acc: string[] } // acc: hair_acc+acc 合わせて最大6
+export const DEFAULT_EQUIPMENT: Equipment = {
+  slots: { eyes: "starter-eyes", mouth: "starter-mouth", front_hair: "starter-front", back_hair: "starter-back" }, acc: [],
+};
+const isAcc = (c: Category) => c === "acc" || c === "hair_acc";
+
+export function toggleItem(eq: Equipment, item: Item): { eq: Equipment; error?: string } {
+  if (isAcc(item.category)) {
+    if (eq.acc.includes(item.id)) return { eq: { ...eq, acc: eq.acc.filter((x) => x !== item.id) } };
+    if (eq.acc.length >= MAX_ACC) return { eq, error: `アクセサリーは最大${MAX_ACC}個までです` };
+    return { eq: { ...eq, acc: [...eq.acc, item.id] } };
+  }
+  const slots = { ...eq.slots };
+  if (slots[item.category] === item.id) delete slots[item.category]; else slots[item.category] = item.id;
+  return { eq: { ...eq, slots } };
+}
+export function isEquipped(eq: Equipment, id: string) { return eq.acc.includes(id) || Object.values(eq.slots).includes(id); }
+export function equippedIds(eq: Equipment): string[] { return [...Object.values(eq.slots).filter(Boolean) as string[], ...eq.acc]; }
+
+/** 下から上へのレイヤー順。ワンピース装備中はトップス・ボトムスを非表示。ボディは後ろ髪の直上。 */
+export function layerUrls(eq: Equipment, get: (id: string) => Item | undefined): string[] {
+  const s = eq.slots, hide = !!s.onepiece;
+  const url = (id?: string) => (id ? get(id)?.imageUrl : undefined);
+  const order: (string | undefined)[] = [
+    url(s.back_hair), "/avatar/base_body.png", hide ? undefined : url(s.bottom), hide ? undefined : url(s.top), url(s.onepiece),
+    url(s.shoes), url(s.cheek), url(s.eyes), url(s.mouth), url(s.front_hair), ...eq.acc.map(url),
+  ];
+  return order.filter(Boolean) as string[];
+}
