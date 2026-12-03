@@ -41,3 +41,37 @@ body { background: radial-gradient(circle at 20% 0%, #FFE3EC 0, transparent 45%)
   .banner { animation: banner-in .5s ease-out both; }
   .rainbow-bg { animation: spin-slow 6s linear infinite; }
 }
+
+/* ===== ガチャホーム ===== */
+.gacha-home-header { display:flex; align-items:center; justify-content:space-between; min-height:58px; }
+.gacha-kicker { margin-bottom:2px; color:#A875A0; font-size:9px; font-weight:800; letter-spacing:.16em; }
+.currency-pill { display:flex; align-items:center; gap:7px; min-height:44px; border:2px solid #F7A8C4; border-radius:999px; background:rgba(255,255,255,.92); padding:8px 12px 8px 9px; color:#C2527F; box-shadow:0 3px 0 #F7A8C4; }
+.currency-gem { display:grid; height:29px; width:29px; place-items:center; border-radius:50%; background:linear-gradient(145deg,#DDF5FF,#AFA0EA); color:#fff; text-shadow:0 1px #6E65A8; font-size:13px; }
+.avatar-stage { position:relative; min-height:302px; overflow:hidden; border:2px solid #F7A8C4; border-radius:28px; background:linear-gradient(160deg,#FFF 5%,#FFF0F6 58%,#EDE7FF 100%); box-shadow:inset 0 0 30px rgba(247,168,196,.18),0 5px 0 #F7A8C4; }
+.avatar-stage::before { content:""; position:absolute; left:-30%; bottom:-82px; width:160%; height:170px; border-radius:50%; background:rgba(255,255,255,.88); }
+.avatar-stage::after { content:""; position:absolute; left:50%; bottom:32px; width:132px; height:16px; transform:translateX(-50%); border-radius:50%; background:rgba(194,82,127,.10); }
+.avatar-motion { position:absolute; z-index:2; left:50%; bottom:48px; transform:translateX(-50%); transform-origin:50% 100%; }
+.avatar-shadow { position:absolute; z-index:1; left:50%; bottom:43px; height:13px; width:126px; transform:translateX(-50%); border-radius:50%; background:rgba(90,48,80,.10); }
+.avatar-speech { position:absolute; z-index:3; right:16px; top:24px; border:2px solid #F7A8C4; border-radius:16px 16px 16px 4px; background:#fff; padding:7px 10px; color:#C2527F; font-size:11px; font-weight:800; }
+.stage-sparkle { position:absolute; z-index:1; color:#D9A7E8; }
+.stage-sparkle-a { left:20%; top:40px; font-size:22px; }
+.stage-sparkle-b { right:24%; top:85px; color:#9AD6F0; font-size:18px; }
+.avatar-status { position:absolute; z-index:4; left:12px; right:12px; bottom:10px; display:flex; justify-content:center; gap:6px; }
+.avatar-status span { border-radius:999px; background:rgba(255,255,255,.92); padding:5px 8px; color:#9B5F86; font-size:10px; font-weight:800; box-shadow:0 1px 4px rgba(194,82,127,.10); }
+.section-heading { display:flex; align-items:flex-end; justify-content:space-between; margin-bottom:10px; padding:0 2px; }
+.section-heading p { margin-bottom:-2px; color:#C2527F; font-size:9px; font-weight:900; letter-spacing:.14em; }
+.section-heading h2 { color:#5A3050; font-size:17px; font-weight:900; }
+.section-heading.compact { align-items:center; }
+.home-menu-section { border-top:1px solid rgba(247,168,196,.55); padding-top:14px; }
+.home-menu-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+.home-menu-card { display:flex; min-height:70px; align-items:center; gap:10px; border:2px solid #F7A8C4; border-radius:18px; background:rgba(255,255,255,.92); padding:10px 12px; color:#7E466D; font-size:12px; font-weight:900; box-shadow:0 3px 0 #F7A8C4; transition:transform .12s,box-shadow .12s; }
+.home-menu-card:active { transform:translateY(2px); box-shadow:0 1px 0 #F7A8C4; }
+.home-menu-icon { display:grid; width:38px; height:38px; flex:none; place-items:center; border-radius:13px; background:linear-gradient(145deg,#FFF0F6,#EEE8FF); font-size:21px; }
+.home-menu-admin { grid-column:1/-1; border-color:#C8B2E8; box-shadow:0 3px 0 #C8B2E8; }
+@keyframes avatar-breathe { 0%,100% { transform:translateX(-50%) translateY(0) } 50% { transform:translateX(-50%) translateY(-4px) } }
+@keyframes sparkle-pulse { 0%,100% { transform:scale(.8) rotate(-8deg); opacity:.45 } 50% { transform:scale(1.15) rotate(8deg); opacity:1 } }
+@media (prefers-reduced-motion: no-preference) {
+  .avatar-motion { animation:avatar-breathe 2.4s ease-in-out infinite; }
+  .stage-sparkle { animation:sparkle-pulse 1.8s ease-in-out infinite; }
+  .stage-sparkle-b { animation-delay:.8s; }
+}
