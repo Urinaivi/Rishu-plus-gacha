@@ -31,3 +31,11 @@ export function layerUrls(eq: Equipment, get: (id: string) => Item | undefined):
   ];
   return order.filter(Boolean) as string[];
 }
+
+/** アクセサリーの重ね順を1つ入れ替える。accの後ろほど手前に描画される。 */
+export function moveAcc(eq: Equipment, id: string, dir: "front" | "back"): Equipment {
+  const i = eq.acc.indexOf(id), j = dir === "front" ? i + 1 : i - 1;
+  if (i < 0 || j < 0 || j >= eq.acc.length) return eq;
+  const acc = [...eq.acc]; [acc[i], acc[j]] = [acc[j], acc[i]];
+  return { ...eq, acc };
+}

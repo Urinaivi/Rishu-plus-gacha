@@ -1,9 +1,10 @@
 "use client";
 import { useGame } from "@/lib/demo/useGame";
-import { THEMES, itemById } from "@/lib/gacha/demoData";
+import { useCatalog } from "@/lib/catalog";
 
 export default function History() {
   const { state } = useGame();
+  const { themes: THEMES, itemById } = useCatalog();
   if (!state) return <p className="p-8 text-center">読み込み中…</p>;
   return (
     <main className="space-y-3">
@@ -12,7 +13,8 @@ export default function History() {
       {!state.history.length && <p className="card p-4 text-center text-sm">まだ履歴がありません</p>}
       <ul className="space-y-2">
         {state.history.map((h) => {
-          const it = itemById.get(h.itemId)!;
+          const it = itemById.get(h.itemId);
+          if (!it) return null;
           return (
             <li key={h.id} className="card flex items-center gap-3 p-3 text-sm">
               <span className={`r-${h.rarity} tile px-2 py-1 text-xs font-bold`} style={{ background: "var(--c)", color: "#fff" }}>{h.rarity}</span>

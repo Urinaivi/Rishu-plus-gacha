@@ -2,8 +2,9 @@
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useGame } from "@/lib/demo/useGame";
-import { CATEGORY_LABEL, ITEMS, STARTER_ITEMS, allItemById } from "@/lib/gacha/demoData";
-import { DEFAULT_EQUIPMENT, equippedIds, isEquipped, layerUrls, toggleItem, type Equipment } from "@/lib/avatar/equipment";
+import { CATEGORY_LABEL } from "@/lib/gacha/demoData";
+import { useCatalog } from "@/lib/catalog";
+import { DEFAULT_EQUIPMENT, equippedIds, isEquipped, layerUrls, moveAcc, toggleItem, type Equipment } from "@/lib/avatar/equipment";
 import type { Category } from "@/lib/gacha/engine";
 import { Avatar } from "@/components/Avatar";
 import { ItemTile } from "@/components/ItemTile";
@@ -11,34 +12,35 @@ import { ItemTile } from "@/components/ItemTile";
 const CATS = Object.keys(CATEGORY_LABEL) as Category[];
 
 function DressInner() {
-  const { state, update } = useGame();
+  const { state, saveEquipment, addOutfit, removeOutfit } = useGame();
   const tryId = useSearchParams().get("try");
+  const { items: ITEMS, starterItems: STARTER_ITEMS, allItemById, loading } = useCatalog();
   const [eq, setEq] = useState<Equipment | null>(null); // 一時状態（保存まで本データに反映しない）
   const [cat, setCat] = useState<Category>("top");
   const [showAll, setShowAll] = useState(false);
   const [msg, setMsg] = useState("");
   useEffect(() => {
-    if (!state || eq) return;
+    if (!state || eq || loading) return;
     let e = state.equipment;
     const t = tryId ? allItemById.get(tryId) : undefined;
     if (t) { e = toggleItem(e, t).eq; setCat(t.category); setShowAll(true); }
     setEq(e);
-  }, [state, eq, tryId]);
+  }, [state, eq, tryId, loading, allItemById]);
   const dirty = !!state && !!eq && JSON.stringify(eq) !== JSON.stringify(state.equipment);
   useEffect(() => {
     (window as unknown as { __dressDirty?: boolean }).__dressDirty = dirty;
     const h = (e: BeforeUnloadEvent) => { if (dirty) e.preventDefault(); };
     window.addEventListener("beforeunload", h); return () => window.removeEventListener("beforeunload", h);
   }, [dirty]);
-  const list = useMemo(() => [...STARTER_ITEMS, ...ITEMS].filter((i) => i.category === cat && (showAll || state?.owned[i.id])), [cat, showAll, state]);
-  if (!state || !eq) return <p className="p-8 text-center">読み込み中…</p>;
+  const list = useMemo(() => [...STARTER_ITEMS, ...ITEMS].filter((i) => i.category === cat && (showAll || state?.owned[i.id])), [cat, showAll, state, ITEMS, STARTER_ITEMS]);
+  if (!state || !eq || loading) return <p className="p-8 text-center">読み込み中…</p>;
 
   const unowned = equippedIds(eq).filter((id) => !state.owned[id]);
   const pick = (id: string) => { const r = toggleItem(eq, allItemById.get(id)!); setMsg(r.error ?? ""); setEq(r.eq); };
-  const save = () => { if (unowned.length) return; update((s) => ({ ...s, equipment: eq })); setMsg("保存しました ✨"); };
+  const save = async () => { if (unowned.length) return; setMsg((await saveEquipment(eq)) ? "保存しました ✨" : "保存できませんでした。通信を確認してください"); };
   const saveOutfit = () => {
     if (unowned.length) return; const name = prompt("コーディネート名", `コーデ${state.outfits.length + 1}`);
-    if (name) update((s) => ({ ...s, outfits: [...s.outfits, { id: crypto.randomUUID(), name, equipment: eq }].slice(-10) }));
+    if (name) addOutfit(name, eq);
   };
   return (
     <main className="space-y-3">
@@ -54,13 +56,25 @@ function DressInner() {
         <div className="flex gap-2 overflow-x-auto">{state.outfits.map((o) => (
           <span key={o.id} className="card flex shrink-0 items-center gap-1 px-3 py-1 text-sm">
             <button onClick={() => setEq(o.equipment)}>{o.name}</button>
-            <button aria-label="削除" className="text-berry" onClick={() => update((s) => ({ ...s, outfits: s.outfits.filter((x) => x.id !== o.id) }))}>×</button>
+            <button aria-label="削除" className="text-berry" onClick={() => removeOutfit(o.id)}>×</button>
           </span>))}</div>
       )}
       <div className="flex gap-1 overflow-x-auto pb-1">{CATS.map((c) => (
         <button key={c} onClick={() => setCat(c)} className={`btn shrink-0 px-3 py-2 text-sm ${c === cat ? "btn-pink" : "btn-white"}`}>{CATEGORY_LABEL[c]}</button>))}</div>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} className="size-5" />未入手も試着する</label>
       {cat === "acc" || cat === "hair_acc" ? <p className="text-xs">アクセサリー {eq.acc.length}/6</p> : null}
+      {eq.acc.length > 1 && (
+        <div className="card space-y-1 p-2 text-sm">
+          <p className="text-xs">アクセサリーの重ね順（上ほど手前）</p>
+          {[...eq.acc].reverse().map((id) => (
+            <div key={id} className="flex items-center gap-2">
+              <span className="flex-1">{allItemById.get(id)?.name}</span>
+              <button aria-label="手前へ" className="btn btn-white min-h-11 px-3 py-1 text-xs" onClick={() => setEq(moveAcc(eq, id, "front"))}>▲</button>
+              <button aria-label="奥へ" className="btn btn-white min-h-11 px-3 py-1 text-xs" onClick={() => setEq(moveAcc(eq, id, "back"))}>▼</button>
+            </div>
+          ))}
+        </div>
+      )}
       {!list.length && <p className="card p-4 text-center text-sm">このカテゴリのアイテムはまだありません。ガチャで集めよう！</p>}
       <div className="grid grid-cols-4 gap-2">
         {list.map((i) => (

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { toggleItem, layerUrls, DEFAULT_EQUIPMENT, MAX_ACC, type Equipment } from "../src/lib/avatar/equipment.ts";
+import { toggleItem, layerUrls, moveAcc, DEFAULT_EQUIPMENT, MAX_ACC, type Equipment } from "../src/lib/avatar/equipment.ts";
 const mk = (id: string, category: any) => ({ id, themeId: "t", name: id, category, rarity: "N" as const, imageUrl: `/${id}.png` });
 const get = (() => { const m = new Map(["top", "bottom", "onepiece", "bf", "bk"].map((x) => [x, mk(x, x === "bf" ? "front_hair" : x === "bk" ? "back_hair" : x)])); return (id: string) => m.get(id); })();
 
@@ -22,4 +22,13 @@ test("アクセサリーは最大6個", () => {
 test("同じアイテムを選ぶと外れる／初期装備は目口前髪後ろ髪", () => {
   const e = toggleItem(DEFAULT_EQUIPMENT, mk("x", "top")).eq; assert.equal(toggleItem(e, mk("x", "top")).eq.slots.top, undefined);
   assert.equal(DEFAULT_EQUIPMENT.slots.eyes, "starter-eyes");
+});
+
+test("アクセサリーの重ね順を変更でき、描画順に反映される", () => {
+  const m = new Map(["a1", "a2", "a3"].map((x) => [x, mk(x, "acc")]));
+  const g = (id: string) => m.get(id);
+  let e: Equipment = { slots: {}, acc: ["a1", "a2", "a3"] };
+  e = moveAcc(e, "a1", "front"); assert.deepEqual(e.acc, ["a2", "a1", "a3"]);
+  assert.deepEqual(layerUrls(e, g as never).slice(-3), ["/a2.png", "/a1.png", "/a3.png"]);
+  assert.deepEqual(moveAcc(e, "a3", "front").acc, e.acc); assert.deepEqual(moveAcc(e, "a2", "back").acc, e.acc);
 });

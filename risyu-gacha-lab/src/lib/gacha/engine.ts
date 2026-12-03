@@ -29,7 +29,7 @@ export function ratesTotal(t: RateTable): number {
 }
 /** 合計が100%でなければ保存不可（管理画面用） */
 export function ratesValid(t: RateTable): boolean {
-  return Math.abs(ratesTotal(t) - 100) < 1e-9;
+  return Math.abs(ratesTotal(t) - 100) < 1e-6;
 }
 
 export const secureRng: Rng = () => {

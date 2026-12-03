@@ -6,7 +6,8 @@ Risyu+本体から完全に独立したガチャ・着せ替え体験サイト�
 ```bash
 npm install
 npm run dev     # http://localhost:3000
-npm test        # 抽選エンジン・ストアの単体テスト(14件)
+npm test        # 抽選エンジン・ストアの単体テスト(21件)
+- 実機検証：`supabase/tests/verify.sql`（SQL Editorで実行）と `docs/TEST_CHECKLIST.md`
 ```
 Supabase未設定ならデモモードで動作します（データはブラウザlocalStorage、端末間共有なし）。
 
@@ -21,3 +22,13 @@ Supabase未設定ならデモモードで動作します（データはブラウ
 
 ## 公開
 GitHubへpush → Vercel(Hobby)でImport → 環境変数を設定。`SUPABASE_SERVICE_ROLE_KEY`はサーバー専用。
+
+## 管理画面（Supabase接続時・管理者のみ）
+- `/admin`：コイン付与、排出率（合計100%でないと保存不可）、テスト抽選
+- `/admin/catalog`：テーマ・アイテムの追加/編集/削除、画像登録(64×96 PNG)、スプライトシート(256×384)の4×4自動分割・プレビュー・一括登録
+- 画像は Storage の専用バケット `parts` に保存。`src/lib/sprite.ts` が規格チェックと切り出しを担当
+
+## 演出・アルバム
+- `src/lib/fx.ts`：レアリティ別の演出設定（N〜SECRET。SSRは全画面フラッシュ、SECRETは虹・専用バナー）
+- `src/components/GachaResult.tsx`：1個ずつ開封→全結果一覧、いつでもスキップ可。`prefers-reduced-motion`では動きを抑制
+- `src/lib/album.ts`：結果画像をアプリ内canvasで生成して保存。本番は非公開バケット`albums`（本人のみ）、デモはlocalStorage（最大20件）

@@ -1,6 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { Zen_Maru_Gothic, DotGothic16 } from "next/font/google";
 import { Nav } from "@/components/Nav";
+import { AuthGate } from "@/lib/supabase/auth";
+import { CatalogProvider } from "@/lib/catalog";
+import { ModeBanner } from "@/components/ModeBanner";
 import "./globals.css";
 
 const body = Zen_Maru_Gothic({ subsets: ["latin"], weight: ["400", "700"], variable: "--font-body" });
@@ -15,13 +18,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="ja" className={`${body.variable} ${pixel.variable}`}>
       <body className="font-body">
         <div className="mx-auto max-w-md px-4 pb-28 pt-4 md:max-w-2xl">
-          <div className="mb-3 rounded-full bg-petal px-3 py-1 text-center text-xs text-berry">
-            デモモード：データはこの端末のブラウザにだけ保存されます（二人で共有されません）
-          </div>
-          {children}
+          <ModeBanner />
+          <AuthGate><CatalogProvider>{children}
+          <Nav /></CatalogProvider></AuthGate>
         </div>
-        <Nav />
-      </body>
+        </body>
     </html>
   );
 }

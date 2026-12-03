@@ -1,16 +1,19 @@
 "use client";
 import Link from "next/link";
+import { useAuth } from "@/lib/supabase/auth";
 import { useGame } from "@/lib/demo/useGame";
-import { ITEMS, THEMES, itemById, allItemById } from "@/lib/gacha/demoData";
+import { useCatalog } from "@/lib/catalog";
 import { ItemTile } from "@/components/ItemTile";
 import { layerUrls } from "@/lib/avatar/equipment";
 import { Avatar } from "@/components/Avatar";
 
 export default function Home() {
-  const { state, reset } = useGame();
-  if (!state) return <p className="p-8 text-center">読み込み中…</p>;
+  const { state, loadError, reset, demo } = useGame();
+  const { signOut } = useAuth();
+  const { items: ITEMS, themes, itemById, allItemById, isActive } = useCatalog();
+  if (!state) return <p className="p-8 text-center">{loadError || "読み込み中…"}</p>;
   const ownedKinds = ITEMS.filter((i) => state.owned[i.id]).length;
-  const rate = Math.round((ownedKinds / ITEMS.length) * 100);
+  const rate = ITEMS.length ? Math.round((ownedKinds / ITEMS.length) * 100) : 0;
   const recent = state.history.slice(0, 4);
   return (
     <main className="space-y-4">
@@ -29,7 +32,7 @@ export default function Home() {
       <section>
         <h2 className="mb-2 font-bold">開催中のガチャ</h2>
         <div className="grid grid-cols-2 gap-3">
-          {THEMES.map((t) => (
+          {themes.filter(isActive).map((t) => (
             <Link key={t.id} href={`/gacha?theme=${t.id}`} className="card p-3 text-center" style={{ background: t.color }}>
               <div className="text-4xl">{t.emoji}</div>
               <div className="text-sm font-bold">{t.name}</div>
@@ -41,11 +44,14 @@ export default function Home() {
       <section>
         <h2 className="mb-2 font-bold">最近獲得したアイテム</h2>
         {recent.length ? (
-          <div className="grid grid-cols-4 gap-2">{recent.map((h) => <ItemTile key={h.id} item={itemById.get(h.itemId)!} />)}</div>
+          <div className="grid grid-cols-4 gap-2">{recent.map((h) => itemById.get(h.itemId) && <ItemTile key={h.id} item={itemById.get(h.itemId)!} />)}</div>
         ) : <p className="card p-4 text-center text-sm">まだ何も持っていません。ガチャを引いてみよう！</p>}
       </section>
       <Link href="/gacha" className="btn btn-pink block text-center">ガチャを引く 🎁</Link>
-      <button className="mx-auto block text-xs underline opacity-60" onClick={() => confirm("デモデータを初期化しますか？") && reset()}>デモデータを初期化</button>
+      <Link href="/album" className="btn btn-white block text-center">📷 アルバム</Link>
+      {demo
+        ? <button className="mx-auto block text-xs underline opacity-60" onClick={() => confirm("デモデータを初期化しますか？") && reset()}>デモデータを初期化</button>
+        : <button className="mx-auto block min-h-11 text-xs underline opacity-60" onClick={signOut}>ログアウト</button>}
     </main>
   );
 }

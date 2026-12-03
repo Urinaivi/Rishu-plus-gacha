@@ -1,6 +1,6 @@
 import type { Category, Item, Rarity } from "./engine";
 
-export interface Theme { id: string; name: string; kind: "event" | "permanent"; description: string; startsAt: string; endsAt: string | null; emoji: string; color: string }
+export interface Theme { id: string; name: string; kind: "event" | "permanent"; description: string; startsAt: string; endsAt: string | null; emoji: string; color: string; published?: boolean; imageUrl?: string; imagePath?: string }
 
 export const THEMES: Theme[] = [
   { id: "strawberry", name: "いちごスイーツ", kind: "event", description: "ふわふわ甘いいちごのコーデ", startsAt: "2026-11-20T00:00:00+09:00", endsAt: "2026-12-31T23:59:59+09:00", emoji: "🍓", color: "#FFD0DE" },
