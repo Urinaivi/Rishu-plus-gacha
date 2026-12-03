@@ -9,6 +9,25 @@ export const DEFAULT_EQUIPMENT: Equipment = {
 };
 const isAcc = (c: Category) => c === "acc" || c === "hair_acc";
 
+export const BASE_BODY_LAYER = 20;
+export const DEFAULT_LAYER_ORDER: Record<Category, number> = {
+  back_hair: 10,
+  cheek: 30,
+  mouth: 40,
+  eyes: 50,
+  front_hair: 60,
+  onepiece: 70,
+  top: 80,
+  bottom: 90,
+  shoes: 100,
+  hair_acc: 105,
+  acc: 110,
+};
+
+export function defaultLayerOrder(category: Category): number {
+  return DEFAULT_LAYER_ORDER[category];
+}
+
 export function toggleItem(eq: Equipment, item: Item): { eq: Equipment; error?: string } {
   if (isAcc(item.category)) {
     if (eq.acc.includes(item.id)) return { eq: { ...eq, acc: eq.acc.filter((x) => x !== item.id) } };
@@ -26,11 +45,23 @@ export function equippedIds(eq: Equipment): string[] { return [...Object.values(
 export function layerUrls(eq: Equipment, get: (id: string) => Item | undefined): string[] {
   const s = eq.slots, hide = !!s.onepiece;
   const url = (id?: string) => (id ? get(id)?.imageUrl : undefined);
-  const order: (string | undefined)[] = [
-    url(s.back_hair), "/avatar/base_body.png", hide ? undefined : url(s.bottom), hide ? undefined : url(s.top), url(s.onepiece),
-    url(s.shoes), url(s.cheek), url(s.eyes), url(s.mouth), url(s.front_hair), ...eq.acc.map(url),
+  const entries: { order: number; tie: number; url: string }[] = [
+    { order: BASE_BODY_LAYER, tie: -1, url: "/avatar/base_body.png" },
   ];
-  return order.filter(Boolean) as string[];
+  const ids = [...Object.values(s).filter(Boolean) as string[], ...eq.acc];
+  for (let tie = 0; tie < ids.length; tie++) {
+    const id = ids[tie];
+    const item = get(id);
+    if (!item?.imageUrl) continue;
+    if (hide && (item.category === "top" || item.category === "bottom")) continue;
+    entries.push({
+      order: item.layerOrder ?? defaultLayerOrder(item.category),
+      tie,
+      url: item.imageUrl,
+    });
+  }
+  entries.sort((a, b) => a.order - b.order || a.tie - b.tie);
+  return entries.map((entry) => entry.url);
 }
 
 export function layerAdjustments(eq: Equipment, get: (id: string) => Item | undefined): Record<string, Item["adjustment"]> {

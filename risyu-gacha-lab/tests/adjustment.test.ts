@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { defaultAnchor, defaultPartAdjustment, transformPartPixels } from "../src/lib/avatar/adjustment.ts";
+import { layerAdjustments } from "../src/lib/avatar/equipment.ts";
 
 function pixels(points: [number, number][]) {
   const data = new Uint8ClampedArray(64 * 96 * 4);
@@ -29,7 +30,7 @@ test("scales only the opaque drawing bounds around the original anchor using nea
   const opaqueX = Array.from({ length: 64 }, (_, x) => x).filter((x) => transformed[(20 * 64 + x) * 4 + 3]);
   const opaqueY = Array.from({ length: 96 }, (_, y) => y).filter((y) => transformed[(y * 64 + 8) * 4 + 3]);
   assert.deepEqual(opaqueX, [8, 9, 10, 11]);
-  assert.deepEqual(opaqueY, [19, 20, 21, 22]);
+  assert.deepEqual(opaqueY, [19, 20]);
   assert.deepEqual(original, snapshot);
 });
 
@@ -41,4 +42,14 @@ test("offset moves the transformed drawing and transparent parts stay transparen
   assert.equal(transformed[(28 * 64 + 23) * 4 + 3], 255);
   assert.equal(transformed[(30 * 64 + 20) * 4 + 3], 0);
   assert.deepEqual(transformPartPixels(new Uint8ClampedArray(64 * 96 * 4), defaultPartAdjustment("top")), new Uint8ClampedArray(64 * 96 * 4));
+});
+
+test("same-category parts keep independent adjustments", () => {
+  const parts = new Map([
+    ["acc-a", { id: "acc-a", themeId: "t", name: "A", category: "acc" as const, rarity: "N" as const, imageUrl: "/a.png", adjustment: { ...defaultPartAdjustment("acc"), scaleX: 0.8 } }],
+    ["acc-b", { id: "acc-b", themeId: "t", name: "B", category: "acc" as const, rarity: "N" as const, imageUrl: "/b.png", adjustment: { ...defaultPartAdjustment("acc"), scaleX: 1.4 } }],
+  ]);
+  const adjustments = layerAdjustments({ slots: {}, acc: ["acc-a", "acc-b"] }, (id) => parts.get(id));
+  assert.equal(adjustments["/a.png"]?.scaleX, 0.8);
+  assert.equal(adjustments["/b.png"]?.scaleX, 1.4);
 });

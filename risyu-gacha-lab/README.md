@@ -6,7 +6,7 @@ Risyu+本体から完全に独立したガチャ・着せ替え体験サイト�
 ```bash
 npm install
 npm run dev     # http://localhost:3000
-npm test        # 抽選エンジン・ストアの単体テスト(21件)
+npm test        # 抽選エンジン・ストア・パーツ調整・レイヤーの単体テスト(27件)
 - 実機検証：`supabase/tests/verify.sql`（SQL Editorで実行）と `docs/TEST_CHECKLIST.md`
 ```
 Supabase未設定ならデモモードで動作します（データはブラウザlocalStorage、端末間共有なし）。
@@ -29,6 +29,7 @@ GitHubへpush → Vercel(Hobby)でImport → 環境変数を設定。`SUPABASE_S
 - `/admin/catalog`：テーマ・アイテムの追加/編集/削除、画像登録(64×96 PNG)、スプライトシート(256×384)の4×4自動分割・プレビュー・一括登録。アイテム編集ではパーツごとの倍率・位置・基準点を調整し、ボディ合成プレビューを確認して保存できます（元画像は変更しません）
 - 画像は Storage の専用バケット `parts` に保存。`src/lib/sprite.ts` が規格チェックと切り出しを担当
 - 既存Supabase環境では `supabase/migrations/0008_part_adjustments.sql` を適用して調整値の保存列を追加
+- レイヤー順を管理する場合は `supabase/migrations/0009_part_layer_order.sql` を適用してください。数値が小さいほど背面です
 
 ## 演出・アルバム
 - `src/lib/fx.ts`：レアリティ別の演出設定（N〜SECRET。SSRは全画面フラッシュ、SECRETは虹・専用バナー）

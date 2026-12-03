@@ -6,17 +6,21 @@ import type { PartAdjustment } from "@/lib/gacha/engine";
 
 function AdjustedLayer({ src, adjustment, width, height }: { src: string; adjustment: PartAdjustment; width: number; height: number }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const sourcePixels = useRef<Uint8ClampedArray | null>(null);
   const [error, setError] = useState("");
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-    const context = canvas?.getContext("2d", { willReadFrequently: true });
-    if (!canvas || !context) { setError("調整プレビューを作成できません"); return; }
+    sourcePixels.current = null;
+    setReady(false);
+    setError("");
     const image = new Image();
+    let disposed = false;
     try {
       if (new URL(src, window.location.href).origin !== window.location.origin) image.crossOrigin = "anonymous";
     } catch { setError("画像URLが正しくありません"); return; }
     image.onload = () => {
+      if (disposed) return;
       try {
         if (image.naturalWidth !== PART_WIDTH || image.naturalHeight !== PART_HEIGHT) throw new Error("画像サイズが64×96ではありません");
         const source = document.createElement("canvas");
@@ -25,19 +29,35 @@ function AdjustedLayer({ src, adjustment, width, height }: { src: string; adjust
         if (!sourceContext) throw new Error("画像データを読み込めません");
         sourceContext.drawImage(image, 0, 0);
         const pixels = sourceContext.getImageData(0, 0, PART_WIDTH, PART_HEIGHT);
-        pixels.data.set(transformPartPixels(pixels.data, adjustment));
+        sourcePixels.current = new Uint8ClampedArray(pixels.data);
+        const canvas = canvasRef.current;
+        if (!canvas) throw new Error("調整プレビューを作成できません");
         canvas.width = PART_WIDTH; canvas.height = PART_HEIGHT;
-        context.imageSmoothingEnabled = false;
-        context.putImageData(pixels, 0, 0);
-        setError("");
+        setReady(true);
       } catch (reason) {
         const message = reason instanceof Error ? reason.message : "パーツを調整できません";
         setError(message);
       }
     };
-    image.onerror = () => setError("パーツ画像を読み込めません");
+    image.onerror = () => { if (!disposed) setError("パーツ画像を読み込めません"); };
     image.src = src;
-  }, [src, adjustment, width, height]);
+    return () => { disposed = true; image.onload = null; image.onerror = null; };
+  }, [src]);
+
+  useEffect(() => {
+    if (!ready || !sourcePixels.current) return;
+    const context = canvasRef.current?.getContext("2d");
+    if (!context) { setError("調整プレビューを作成できません"); return; }
+    try {
+      context.imageSmoothingEnabled = false;
+      const pixels = context.createImageData(PART_WIDTH, PART_HEIGHT);
+      pixels.data.set(transformPartPixels(sourcePixels.current, adjustment));
+      context.putImageData(pixels, 0, 0);
+      setError("");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "パーツを調整できません");
+    }
+  }, [adjustment, ready]);
 
   if (error) return (
     <span className="relative block" style={{ width, height }}>

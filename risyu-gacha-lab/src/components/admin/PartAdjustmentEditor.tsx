@@ -7,7 +7,7 @@ import type { Category, PartAdjustment } from "@/lib/gacha/engine";
 function Control({ label, value, min, max, step, onChange }: {
   label: string; value: number; min: number; max: number; step: number; onChange: (value: number) => void;
 }) {
-  const update = (next: number) => { if (Number.isFinite(next)) onChange(next); };
+  const update = (next: number) => { if (Number.isFinite(next)) onChange(Math.max(min, Math.min(max, next))); };
   return (
     <label className="grid grid-cols-[1fr_auto] items-center gap-x-2 text-xs">
       <span>{label}</span>
@@ -36,8 +36,8 @@ export function PartAdjustmentEditor({ category, name, src, value, onChange }: {
     if (!start || start.pointerId !== e.pointerId) return;
     onChange({
       ...value,
-      offsetX: Math.max(-96, Math.min(96, start.offsetX + (e.clientX - start.x) / 3)),
-      offsetY: Math.max(-96, Math.min(96, start.offsetY + (e.clientY - start.y) / 3)),
+      offsetX: Math.max(-96, Math.min(96, Math.round(start.offsetX + (e.clientX - start.x) / 3))),
+      offsetY: Math.max(-96, Math.min(96, Math.round(start.offsetY + (e.clientY - start.y) / 3))),
     });
   };
   const stopDrag = (e: React.PointerEvent<HTMLDivElement>) => {

@@ -20,6 +20,7 @@ export interface Item {
   id: string; themeId: string; name: string; category: Category; rarity: Rarity;
   imageUrl?: string; // 正式素材に差し替えるのはここだけ
   adjustment?: PartAdjustment;
+  layerOrder?: number;
 }
 export type RateTable = Record<Rarity, number>;
 export interface Rates { normal: RateTable; guaranteed: RateTable } // guaranteed = 10連最終枠(R以上)

@@ -9,8 +9,9 @@ import { normalizePart } from "@/lib/sprite";
 import { cellToBlob, fileToRgba } from "@/lib/spriteBrowser";
 import { field, rid } from "./common";
 import { PartAdjustmentEditor } from "./PartAdjustmentEditor";
+import { defaultLayerOrder } from "@/lib/avatar/equipment";
 
-type Form = { id: string; isNew: boolean; themeId: string; name: string; description: string; category: Category; rarity: Rarity; inPool: boolean; imagePath: string | null; adjustment: NonNullable<RawPart["adjustment"]> };
+type Form = { id: string; isNew: boolean; themeId: string; name: string; description: string; category: Category; rarity: Rarity; inPool: boolean; imagePath: string | null; adjustment: NonNullable<RawPart["adjustment"]>; layerOrder: number };
 
 export function ItemsEditor({ onMsg }: { onMsg: (m: string) => void }) {
   const { themes, rawParts, reload } = useCatalog();
@@ -29,10 +30,10 @@ export function ItemsEditor({ onMsg }: { onMsg: (m: string) => void }) {
     return () => URL.revokeObjectURL(url);
   }, [file]);
 
-  const blank = (): Form => ({ id: `${tid}-${rid()}`, isNew: true, themeId: tid, name: "", description: "", category: "top", rarity: "N", inPool: true, imagePath: null, adjustment: defaultPartAdjustment("top") });
+  const blank = (): Form => ({ id: `${tid}-${rid()}`, isNew: true, themeId: tid, name: "", description: "", category: "top", rarity: "N", inPool: true, imagePath: null, adjustment: defaultPartAdjustment("top"), layerOrder: defaultLayerOrder("top") });
   const edit = (p: RawPart) => {
     setFile(null); setWarn("");
-    setF({ id: p.id, isNew: false, themeId: p.theme_id, name: p.name, description: p.description ?? "", category: p.category, rarity: p.rarity, inPool: p.in_pool, imagePath: p.image_path, adjustment: normalizePartAdjustment(p.adjustment, p.category, p.name) });
+    setF({ id: p.id, isNew: false, themeId: p.theme_id, name: p.name, description: p.description ?? "", category: p.category, rarity: p.rarity, inPool: p.in_pool, imagePath: p.image_path, adjustment: normalizePartAdjustment(p.adjustment, p.category, p.name), layerOrder: Number.isFinite(p.layer_order) ? p.layer_order : defaultLayerOrder(p.category) });
   };
 
   const pickFile = async (fl: File | null) => {
@@ -51,7 +52,7 @@ export function ItemsEditor({ onMsg }: { onMsg: (m: string) => void }) {
       const up = await sb().storage.from("parts").upload(path, await cellToBlob(r.cell), { contentType: "image/png" });
       if (up.error) return onMsg(`画像のアップロードに失敗：${up.error.message}`);
     }
-    const row = { id: f.id, theme_id: f.themeId, name: f.name.trim(), description: f.description, category: f.category, rarity: f.rarity, in_pool: f.inPool, image_path: path, adjustment: f.adjustment };
+    const row = { id: f.id, theme_id: f.themeId, name: f.name.trim(), description: f.description, category: f.category, rarity: f.rarity, in_pool: f.inPool, image_path: path, adjustment: f.adjustment, layer_order: f.layerOrder };
     const { error } = f.isNew ? await sb().from("gacha_parts").insert(row) : await sb().from("gacha_parts").update(row).eq("id", f.id);
     if (error) return onMsg(`保存に失敗：${error.message}`);
     onMsg("アイテムを保存しました"); setF(null); setFile(null); reload();
@@ -76,23 +77,44 @@ export function ItemsEditor({ onMsg }: { onMsg: (m: string) => void }) {
       {list.map((p) => (
         <div key={p.id} className={`card flex items-center gap-2 p-2 text-sm ${p.in_pool ? "" : "opacity-50"}`}>
           {p.image_path ? <img src={imageUrlOf(p.image_path)} alt="" className="pixel-img h-12 w-8 bg-petal" /> : <span className="h-12 w-8 bg-petal" />}
-          <div className="flex-1"><b>{p.name}</b><div className="text-xs opacity-70">{CATEGORY_LABEL[p.category]}・{p.rarity}{p.in_pool ? "" : "・排出対象外"}</div></div>
+          <div className="flex-1"><b>{p.name}</b><div className="text-xs opacity-70">{CATEGORY_LABEL[p.category]}・{p.rarity}・レイヤー{Number.isFinite(p.layer_order) ? p.layer_order : defaultLayerOrder(p.category)}{p.in_pool ? "" : "・排出対象外"}</div></div>
           <button className="btn btn-white px-3 py-1 text-xs" onClick={() => edit(p)}>編集</button>
           <button className="btn btn-white px-3 py-1 text-xs" onClick={() => del(p.id)}>削除</button>
         </div>
       ))}
       {f && (
         <div className="card space-y-2 p-3 text-sm">
-          <input className={field} placeholder="アイテム名" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
+          <input className={field} placeholder="アイテム名" value={f.name} onChange={(e) => {
+            const name = e.target.value;
+            const oldAnchor = defaultPartAdjustment(f.category, f.name);
+            const nextAnchor = defaultPartAdjustment(f.category, name);
+            const usesDefaultAnchor = f.adjustment.anchorX === oldAnchor.anchorX && f.adjustment.anchorY === oldAnchor.anchorY;
+            setF({
+              ...f, name,
+              adjustment: usesDefaultAnchor
+                ? { ...f.adjustment, anchorX: nextAnchor.anchorX, anchorY: nextAnchor.anchorY }
+                : f.adjustment,
+            });
+          }} />
           <input className={field} placeholder="説明（任意）" value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} />
           <div className="grid grid-cols-2 gap-2">
             <select className={field} value={f.category} onChange={(e) => {
               const category = e.target.value as Category;
               const anchor = defaultPartAdjustment(category, f.name);
-              setF({ ...f, category, adjustment: { ...f.adjustment, anchorX: anchor.anchorX, anchorY: anchor.anchorY } });
+              setF({ ...f, category, layerOrder: defaultLayerOrder(category), adjustment: { ...f.adjustment, anchorX: anchor.anchorX, anchorY: anchor.anchorY } });
             }}>{Object.entries(CATEGORY_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
             <select className={field} value={f.rarity} onChange={(e) => setF({ ...f, rarity: e.target.value as Rarity })}>{RARITIES.map((r) => <option key={r} value={r}>{r === "SECRET" ? "SECRET（シークレット）" : r}</option>)}</select>
           </div>
+          <label className="block text-xs">
+            レイヤー位置（値が小さいほど背面）
+            <div className="mt-1 grid grid-cols-[1fr_100px] gap-2">
+              <input type="range" min={0} max={200} step={1} value={f.layerOrder}
+                onChange={(e) => setF({ ...f, layerOrder: e.target.valueAsNumber })} />
+              <input type="number" className={`${field} w-full px-2 text-right`} min={0} max={200} step={1} value={f.layerOrder}
+                onChange={(e) => setF({ ...f, layerOrder: Math.max(0, Math.min(200, e.target.valueAsNumber || 0)) })} />
+            </div>
+            <span className="opacity-70">既定：後ろ髪10／ボディ20／頬30／口40／目50／前髪60／ワンピース70／トップス80／パンツ90／靴100／ヘアアクセ105／アクセ110</span>
+          </label>
           <label className="flex items-center gap-2"><input type="checkbox" className="size-5" checked={f.inPool} onChange={(e) => setF({ ...f, inPool: e.target.checked })} />排出対象にする</label>
           <label className="block text-xs">画像（PNG・64×96）<input type="file" accept="image/png" className="block min-h-11 w-full" onChange={(e) => pickFile(e.target.files?.[0] ?? null)} /></label>
           {warn && <p className="text-xs text-berry">{warn}</p>}

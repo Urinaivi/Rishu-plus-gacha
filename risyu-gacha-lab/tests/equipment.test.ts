@@ -12,7 +12,15 @@ test("前髪と後ろ髪を組み合わせられる", () => {
 test("ワンピース装備中はトップス・ボトムスを非表示、ボディは後ろ髪の上", () => {
   const e: Equipment = { slots: { back_hair: "bk", top: "top", bottom: "bottom", onepiece: "onepiece" }, acc: [] };
   assert.deepEqual(layerUrls(e, get), ["/bk.png", "/avatar/base_body.png", "/onepiece.png"]);
-  assert.deepEqual(layerUrls({ slots: { top: "top", bottom: "bottom" }, acc: [] }, get), ["/avatar/base_body.png", "/bottom.png", "/top.png"]);
+  assert.deepEqual(layerUrls({ slots: { top: "top", bottom: "bottom" }, acc: [] }, get), ["/avatar/base_body.png", "/top.png", "/bottom.png"]);
+});
+test("パーツごとのレイヤー値で背面から前面へ並ぶ", () => {
+  const m = new Map([
+    ["front", { ...mk("front", "top"), layerOrder: 150 }],
+    ["back", { ...mk("back", "back_hair"), layerOrder: 5 }],
+  ]);
+  const g = (id: string) => m.get(id);
+  assert.deepEqual(layerUrls({ slots: { back_hair: "back", top: "front" }, acc: [] }, g), ["/back.png", "/avatar/base_body.png", "/front.png"]);
 });
 test("アクセサリーは最大6個", () => {
   let e: Equipment = { slots: {}, acc: [] };
