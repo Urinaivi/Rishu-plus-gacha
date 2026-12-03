@@ -22,7 +22,15 @@ Supabase未設定ならデモモードで動作します（データはブラウ
 - `supabase/migrations/0001_init.sql` DBスキーマ + RLS
 
 ## 公開
-GitHubへpush → Vercel(Hobby)でImport → 環境変数を設定。`SUPABASE_SERVICE_ROLE_KEY`はサーバー専用。
+GitHubへpush → Vercel(Hobby)でImport → 環境変数を設定。
+
+### 友人限定でスマホ共有する
+1. SupabaseでDBマイグレーション（`0001`〜`0009`）を適用し、VercelのProject Settings → Environment Variablesに `.env.example` の `NEXT_PUBLIC_SUPABASE_URL` と `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` を設定して再デプロイします。`SUPABASE_SERVICE_ROLE_KEY`は設定・共有しないでください。
+2. SupabaseのAuthentication設定で一般ユーザーの新規登録を無効にします。
+3. SupabaseのAuthentication → Usersから友人のメールアドレスとパスワードでユーザーを作成します。DBトリガーが一般ユーザー用プロフィールと初期装備を作成します。
+4. VercelのデプロイURLと、その友人用ログイン情報を本人にだけ伝えます。開いたURLでログインすれば、スマホでも同じアカウントの所持品・コイン・着せ替えが使えます。
+
+Supabase環境変数のない本番ビルドはデモ画面を表示せず、設定案内で停止します。ローカルで一時的に同じWi-Fiの友人へ見せる場合は `npm run dev -- --hostname 0.0.0.0` を起動し、PCのLAN内IPアドレスと`:3000`をスマホで開きます（同じWi-Fiが必要です）。
 
 ## 管理画面（Supabase接続時・管理者のみ）
 - `/admin`：コイン付与、排出率（合計100%でないと保存不可）、テスト抽選

@@ -45,7 +45,17 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     if (!uid) { setIsAdmin(false); return; }
     sb().from("profiles").select("role").eq("id", uid).maybeSingle().then(({ data }) => setIsAdmin(data?.role === "admin")); // 表示用。実際の権限はDB(RLS/RPC)が検証
   }, [uid]);
-  if (!supabaseConfigured) return <>{children}</>;
+  if (!supabaseConfigured) {
+    if (process.env.NODE_ENV === "production") {
+      return (
+        <main className="card space-y-2 p-5 text-center">
+          <h1 className="font-bold">ログイン設定が必要です</h1>
+          <p className="text-sm">Supabaseの環境変数を設定してから、アプリを再デプロイしてください。</p>
+        </main>
+      );
+    }
+    return <>{children}</>;
+  }
   if (session === undefined) return <p className="p-8 text-center">読み込み中…</p>;
   if (!session) return <LoginForm />;
   return <Ctx.Provider value={{ userId: uid, isAdmin, signOut: () => sb().auth.signOut() }}>{children}</Ctx.Provider>;
