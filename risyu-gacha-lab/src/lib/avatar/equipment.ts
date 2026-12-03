@@ -1,5 +1,6 @@
 // 装備ロジック（純関数）。UI・DBに依存しない。
 import type { Category, Item } from "../gacha/engine";
+import { defaultPartAdjustment } from "./adjustment";
 
 export const MAX_ACC = 6;
 export interface Equipment { slots: Partial<Record<Category, string>>; acc: string[] } // acc: hair_acc+acc 合わせて最大6
@@ -30,6 +31,14 @@ export function layerUrls(eq: Equipment, get: (id: string) => Item | undefined):
     url(s.shoes), url(s.cheek), url(s.eyes), url(s.mouth), url(s.front_hair), ...eq.acc.map(url),
   ];
   return order.filter(Boolean) as string[];
+}
+
+export function layerAdjustments(eq: Equipment, get: (id: string) => Item | undefined): Record<string, Item["adjustment"]> {
+  const ids = [...Object.values(eq.slots).filter(Boolean) as string[], ...eq.acc];
+  return Object.fromEntries(ids.flatMap((id) => {
+    const item = get(id);
+    return item?.imageUrl ? [[item.imageUrl, item.adjustment ?? defaultPartAdjustment(item.category, item.name)]] : [];
+  }));
 }
 
 /** アクセサリーの重ね順を1つ入れ替える。accの後ろほど手前に描画される。 */

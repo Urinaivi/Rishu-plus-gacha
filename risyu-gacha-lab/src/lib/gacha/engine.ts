@@ -7,9 +7,19 @@ export type Category =
   | "back_hair" | "front_hair" | "eyes" | "mouth" | "cheek" | "top" | "bottom"
   | "onepiece" | "shoes" | "hair_acc" | "acc";
 
+export interface PartAdjustment {
+  scaleX: number;
+  scaleY: number;
+  offsetX: number;
+  offsetY: number;
+  anchorX: number;
+  anchorY: number;
+}
+
 export interface Item {
   id: string; themeId: string; name: string; category: Category; rarity: Rarity;
   imageUrl?: string; // 正式素材に差し替えるのはここだけ
+  adjustment?: PartAdjustment;
 }
 export type RateTable = Record<Rarity, number>;
 export interface Rates { normal: RateTable; guaranteed: RateTable } // guaranteed = 10連最終枠(R以上)

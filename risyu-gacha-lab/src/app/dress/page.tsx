@@ -4,7 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { useGame } from "@/lib/demo/useGame";
 import { CATEGORY_LABEL } from "@/lib/gacha/demoData";
 import { useCatalog } from "@/lib/catalog";
-import { DEFAULT_EQUIPMENT, equippedIds, isEquipped, layerUrls, moveAcc, toggleItem, type Equipment } from "@/lib/avatar/equipment";
+import { DEFAULT_EQUIPMENT, equippedIds, isEquipped, layerAdjustments, layerUrls, moveAcc, toggleItem, type Equipment } from "@/lib/avatar/equipment";
 import type { Category } from "@/lib/gacha/engine";
 import { Avatar } from "@/components/Avatar";
 import { ItemTile } from "@/components/ItemTile";
@@ -44,7 +44,7 @@ function DressInner() {
   };
   return (
     <main className="space-y-3">
-      <div className="card flex justify-center p-3" style={{ background: "linear-gradient(#FFF8FA,#FFE3EC)" }}><Avatar scale={4} layers={layerUrls(eq, (id) => allItemById.get(id))} /></div>
+      <div className="card flex justify-center p-3" style={{ background: "linear-gradient(#FFF8FA,#FFE3EC)" }}><Avatar scale={4} layers={layerUrls(eq, (id) => allItemById.get(id))} adjustments={layerAdjustments(eq, (id) => allItemById.get(id))} /></div>
       {unowned.length > 0 && <p role="status" className="rounded-xl bg-honey p-2 text-center text-sm">未入手アイテムを試着中です（保存できません）</p>}
       {msg && <p role="status" className="text-center text-sm text-berry">{msg}</p>}
       <div className="grid grid-cols-3 gap-2">

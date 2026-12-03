@@ -13,7 +13,10 @@ export function ThemesEditor({ onMsg }: { onMsg: (m: string) => void }) {
   const [img, setImg] = useState<File | null>(null);
   const ended = (iso: string | null) => !!iso && new Date(iso) < new Date();
 
-  const edit = (t: (typeof themes)[number], i: number) => setF({ id: t.id, isNew: false, name: t.name, description: t.description, kind: t.kind, starts: toLocalInput(t.startsAt), ends: toLocalInput(t.endsAt), published: t.published !== false, sort: i, imagePath: t.imagePath ?? null }); setImg(null);
+  const edit = (t: (typeof themes)[number], i: number) => {
+    setF({ id: t.id, isNew: false, name: t.name, description: t.description, kind: t.kind, starts: toLocalInput(t.startsAt), ends: toLocalInput(t.endsAt), published: t.published !== false, sort: i, imagePath: t.imagePath ?? null });
+    setImg(null);
+  };
   const save = async () => {
     if (!f) return;
     if (!/^[a-z0-9-]{2,30}$/.test(f.id)) return onMsg("IDは半角英小文字・数字・ハイフン（2〜30文字）にしてください");

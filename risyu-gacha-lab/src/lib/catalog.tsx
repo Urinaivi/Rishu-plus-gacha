@@ -3,9 +3,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { ITEMS as DEMO_ITEMS, STARTER_ITEMS as DEMO_STARTER, THEMES as DEMO_THEMES, type Theme } from "./gacha/demoData";
 import type { Category, Item, Rarity } from "./gacha/engine";
+import { normalizePartAdjustment } from "./avatar/adjustment";
 import { sb, supabaseConfigured } from "./supabase/client";
 
-export interface RawPart { id: string; theme_id: string; name: string; description: string | null; category: Category; rarity: Rarity; image_path: string | null; in_pool: boolean; sort_order: number }
+export interface RawPart { id: string; theme_id: string; name: string; description: string | null; category: Category; rarity: Rarity; image_path: string | null; in_pool: boolean; sort_order: number; adjustment: Item["adjustment"] }
 interface Catalog {
   themes: Theme[]; items: Item[]; starterItems: Item[]; rawParts: RawPart[];
   itemById: Map<string, Item>; allItemById: Map<string, Item>;
@@ -33,7 +34,7 @@ export function CatalogProvider({ children }: { children: React.ReactNode }) {
     if (!supabaseConfigured) return;
     const [t, p] = await Promise.all([
       sb().from("gacha_themes").select("*").order("sort_order"),
-      sb().from("gacha_parts").select("id,theme_id,name,description,category,rarity,image_path,in_pool,sort_order").order("sort_order").range(0, 4999),
+      sb().from("gacha_parts").select("id,theme_id,name,description,category,rarity,image_path,in_pool,sort_order,adjustment").order("sort_order").range(0, 4999),
     ]);
     if (t.error || p.error) { setError("カタログを読み込めませんでした"); setLoading(false); return; }
     setThemes((t.data ?? []).filter((r) => r.id !== "starter").map((r, i) => ({
@@ -49,10 +50,13 @@ export function CatalogProvider({ children }: { children: React.ReactNode }) {
       const items = DEMO_ITEMS;
       return { themes, items, starterItems: DEMO_STARTER, rawParts: [], itemById: new Map(items.map((i) => [i.id, i])), allItemById: new Map([...items, ...DEMO_STARTER].map((i) => [i.id, i])), loading, error, reload, isActive };
     }
-    const toItem = (r: RawPart): Item => ({ id: r.id, themeId: r.theme_id, name: r.name, category: r.category, rarity: r.rarity, imageUrl: imageUrlOf(r.image_path) });
+    const toItem = (r: RawPart): Item => ({
+      id: r.id, themeId: r.theme_id, name: r.name, category: r.category, rarity: r.rarity,
+      imageUrl: imageUrlOf(r.image_path), adjustment: normalizePartAdjustment(r.adjustment, r.category, r.name),
+    });
     const items = parts.filter((r) => r.theme_id !== "starter" && r.in_pool).map(toItem);
     const starterItems = parts.filter((r) => r.theme_id === "starter").map(toItem);
-    return { themes, items, starterItems, rawParts: parts.filter((r) => r.theme_id !== "starter"), itemById: new Map(items.map((i) => [i.id, i])),
+    return { themes, items, starterItems, rawParts: parts, itemById: new Map(items.map((i) => [i.id, i])),
       allItemById: new Map([...parts.map(toItem)].map((i) => [i.id, i])), loading, error, reload, isActive };
   }, [themes, parts, loading, error, reload]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

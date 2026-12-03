@@ -17,6 +17,7 @@ Supabase未設定ならデモモードで動作します（データはブラウ
 - `src/lib/gacha/demoData.ts` 仮テーマ・仮アイテム（`imageUrl`を入れると正式素材に差し替わる）
 - `public/avatar/base_body.png` 共通ボディ(64×96)
 - `src/lib/avatar/equipment.ts` 装備・レイヤー順ロジック（純関数）
+- `src/lib/avatar/adjustment.ts` パーツ単位の基準点・最近傍変換
 - `public/parts/` 仮パーツ画像(64×96)。`scripts/gen_placeholders.py`で再生成
 - `supabase/migrations/0001_init.sql` DBスキーマ + RLS
 
@@ -25,8 +26,9 @@ GitHubへpush → Vercel(Hobby)でImport → 環境変数を設定。`SUPABASE_S
 
 ## 管理画面（Supabase接続時・管理者のみ）
 - `/admin`：コイン付与、排出率（合計100%でないと保存不可）、テスト抽選
-- `/admin/catalog`：テーマ・アイテムの追加/編集/削除、画像登録(64×96 PNG)、スプライトシート(256×384)の4×4自動分割・プレビュー・一括登録
+- `/admin/catalog`：テーマ・アイテムの追加/編集/削除、画像登録(64×96 PNG)、スプライトシート(256×384)の4×4自動分割・プレビュー・一括登録。アイテム編集ではパーツごとの倍率・位置・基準点を調整し、ボディ合成プレビューを確認して保存できます（元画像は変更しません）
 - 画像は Storage の専用バケット `parts` に保存。`src/lib/sprite.ts` が規格チェックと切り出しを担当
+- 既存Supabase環境では `supabase/migrations/0008_part_adjustments.sql` を適用して調整値の保存列を追加
 
 ## 演出・アルバム
 - `src/lib/fx.ts`：レアリティ別の演出設定（N〜SECRET。SSRは全画面フラッシュ、SECRETは虹・専用バナー）

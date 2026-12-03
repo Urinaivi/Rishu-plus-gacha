@@ -4,7 +4,7 @@ import { useAuth } from "@/lib/supabase/auth";
 import { useGame } from "@/lib/demo/useGame";
 import { useCatalog } from "@/lib/catalog";
 import { ItemTile } from "@/components/ItemTile";
-import { layerUrls } from "@/lib/avatar/equipment";
+import { layerAdjustments, layerUrls } from "@/lib/avatar/equipment";
 import { Avatar } from "@/components/Avatar";
 
 export default function Home() {
@@ -22,7 +22,7 @@ export default function Home() {
         <p className="text-sm">ようこそ、{state.nickname}さん ✨</p>
       </header>
       <section className="card flex items-center gap-4 p-4">
-        <Avatar scale={2} layers={layerUrls(state.equipment, (id) => allItemById.get(id))} />
+        <Avatar scale={2} layers={layerUrls(state.equipment, (id) => allItemById.get(id))} adjustments={layerAdjustments(state.equipment, (id) => allItemById.get(id))} />
         <dl className="flex-1 space-y-2 text-sm">
           <div className="flex justify-between"><dt>コイン</dt><dd className="font-bold">💎 {state.coins.toLocaleString()}</dd></div>
           <div className="flex justify-between"><dt>無料10連</dt><dd className="font-bold">🎟 あと{state.freeTens}回</dd></div>
