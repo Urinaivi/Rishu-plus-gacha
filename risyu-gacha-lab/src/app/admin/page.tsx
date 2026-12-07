@@ -177,7 +177,7 @@ export default function Admin() {
       )}
 
       {tab === "themes" && <ThemesEditor onMsg={setMsg} />}
-      {tab === "items" && <><ItemsEditor onMsg={setMsg} /><SpriteImport onMsg={setMsg} /></>
+      {tab === "items" && <><ItemsEditor onMsg={setMsg} /><SpriteImport onMsg={setMsg} /></>}
     </main>
   );
 }
