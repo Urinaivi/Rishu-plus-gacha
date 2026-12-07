@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useAuth } from "@/lib/supabase/auth";
 import { useGame } from "@/lib/demo/useGame";
 import { useCatalog } from "@/lib/catalog";
-import { layerAdjustments, layerUrls } from "@/lib/avatar/equipment";
+import { DEFAULT_EQUIPMENT, layerAdjustments, layerUrls } from "@/lib/avatar/equipment";
 import { Avatar } from "@/components/Avatar";
 import { Loading } from "@/components/Loading";
 
@@ -30,13 +30,20 @@ export default function Home() {
       <section className="avatar-stage" aria-label={`${state.nickname}さんの現在のアバター`}>
         <div className="stage-sparkle stage-sparkle-a" aria-hidden="true">✦</div>
         <div className="stage-sparkle stage-sparkle-b" aria-hidden="true">✧</div>
-        <div className="avatar-speech" aria-hidden="true">がんばろうね！</div>
-        <div className="avatar-shadow" aria-hidden="true" />
-        <div className="avatar-motion">
+        <div className="avatar-shadow avatar-shadow-self" aria-hidden="true" />
+        <div className="avatar-shadow avatar-shadow-partner" aria-hidden="true" />
+        <div className="avatar-motion avatar-motion-self" aria-label="自分のキャラ">
           <Avatar
             scale={2}
             layers={layerUrls(state.equipment, (id) => allItemById.get(id))}
             adjustments={layerAdjustments(state.equipment, (id) => allItemById.get(id))}
+          />
+        </div>
+        <div className="avatar-motion avatar-motion-partner" aria-label="相手のキャラ">
+          <Avatar
+            scale={2}
+            layers={layerUrls(DEFAULT_EQUIPMENT, (id) => allItemById.get(id))}
+            adjustments={layerAdjustments(DEFAULT_EQUIPMENT, (id) => allItemById.get(id))}
           />
         </div>
         <div className="avatar-status">
