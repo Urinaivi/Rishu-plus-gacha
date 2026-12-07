@@ -1,6 +1,6 @@
 -- 指定パーツを削除し、全ユーザーから没収する管理者専用処理。
 create or replace function admin_delete_part(p_part text) returns int language plpgsql security definer set search_path = public, storage as $$
-declare image text; n int;
+declare image text; n int; r record; new_slots jsonb; new_acc jsonb;
 begin
   if not is_admin() then raise exception 'forbidden'; end if;
   select image_path into image from gacha_parts where id = p_part;
@@ -10,21 +10,49 @@ begin
   delete from draw_history where part_id = p_part;
   delete from draw_requests where result::text like '%' || p_part || '%';
 
-  update avatar_equipment set equipment = jsonb_build_object(
-    'slots', coalesce((select jsonb_object_agg(key, value)
-      from jsonb_each(equipment->'slots') where value <> to_jsonb(p_part)), '{}'::jsonb),
-    'acc', coalesce((select jsonb_agg(value)
-      from jsonb_array_elements(case when jsonb_typeof(equipment->'acc') = 'array' then equipment->'acc' else '[]'::jsonb end) value
-      where value <> to_jsonb(p_part)), '[]'::jsonb)
-  );
+  for r in
+    select user_id, equipment
+    from avatar_equipment
+    where equipment::text like '%' || p_part || '%'
+  loop
+    select coalesce(jsonb_object_agg(key, value), '{}'::jsonb)
+    into new_slots
+    from jsonb_each(r.equipment->'slots')
+    where value <> to_jsonb(p_part);
 
-  update avatar_outfits set equipment = jsonb_build_object(
-    'slots', coalesce((select jsonb_object_agg(key, value)
-      from jsonb_each(equipment->'slots') where value <> to_jsonb(p_part)), '{}'::jsonb),
-    'acc', coalesce((select jsonb_agg(value)
-      from jsonb_array_elements(case when jsonb_typeof(equipment->'acc') = 'array' then equipment->'acc' else '[]'::jsonb end) value
-      where value <> to_jsonb(p_part)), '[]'::jsonb)
-  );
+    select coalesce(jsonb_agg(value), '[]'::jsonb)
+    into new_acc
+    from jsonb_array_elements(
+      case when jsonb_typeof(r.equipment->'acc') = 'array' then r.equipment->'acc' else '[]'::jsonb end
+    ) value
+    where value <> to_jsonb(p_part);
+
+    update avatar_equipment
+    set equipment = r.equipment #- '{slots,acc}' || jsonb_build_object('slots', new_slots, 'acc', new_acc)
+    where user_id = r.user_id;
+  end loop;
+
+  for r in
+    select id, equipment
+    from avatar_outfits
+    where equipment::text like '%' || p_part || '%'
+  loop
+    select coalesce(jsonb_object_agg(key, value), '{}'::jsonb)
+    into new_slots
+    from jsonb_each(r.equipment->'slots')
+    where value <> to_jsonb(p_part);
+
+    select coalesce(jsonb_agg(value), '[]'::jsonb)
+    into new_acc
+    from jsonb_array_elements(
+      case when jsonb_typeof(r.equipment->'acc') = 'array' then r.equipment->'acc' else '[]'::jsonb end
+    ) value
+    where value <> to_jsonb(p_part);
+
+    update avatar_outfits
+    set equipment = r.equipment #- '{slots,acc}' || jsonb_build_object('slots', new_slots, 'acc', new_acc)
+    where id = r.id;
+  end loop;
 
   if image is not null then
     delete from storage.objects where bucket_id = 'parts' and name = image;
