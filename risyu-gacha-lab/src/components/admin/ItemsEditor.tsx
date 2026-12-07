@@ -10,6 +10,7 @@ import { cellToBlob, fileToRgba } from "@/lib/spriteBrowser";
 import { field, rid } from "./common";
 import { PartAdjustmentEditor } from "./PartAdjustmentEditor";
 import { defaultLayerOrder } from "@/lib/avatar/equipment";
+import { AdminModal } from "./AdminModal";
 
 type Form = { id: string; isNew: boolean; themeId: string; name: string; description: string; category: Category; rarity: Rarity; inPool: boolean; imagePath: string | null; adjustment: NonNullable<RawPart["adjustment"]>; layerOrder: number };
 
@@ -92,7 +93,7 @@ export function ItemsEditor({ onMsg }: { onMsg: (m: string) => void }) {
         </div>
       ))}
       {f && (
-        <div className="card space-y-2 p-3 text-sm">
+        <AdminModal title={f.isNew ? "アイテムを追加" : "アイテムを編集"} onClose={() => { setF(null); setFile(null); setWarn(""); }}>
           <input className={field} placeholder="アイテム名" value={f.name} onChange={(e) => {
             const name = e.target.value;
             const oldAnchor = defaultPartAdjustment(f.category, f.name);
@@ -129,8 +130,8 @@ export function ItemsEditor({ onMsg }: { onMsg: (m: string) => void }) {
           {warn && <p className="text-xs text-berry">{warn}</p>}
           <PartAdjustmentEditor category={f.category} name={f.name} src={previewUrl ?? imageUrlOf(f.imagePath)} value={f.adjustment}
             onChange={(adjustment) => setF({ ...f, adjustment })} />
-          <div className="flex gap-2"><button className="btn btn-white flex-1" onClick={() => setF(null)}>閉じる</button><button className="btn btn-pink flex-1" onClick={save}>保存</button></div>
-        </div>
+          <button className="btn btn-pink w-full" onClick={save}>保存</button>
+        </AdminModal>
       )}
     </section>
   );

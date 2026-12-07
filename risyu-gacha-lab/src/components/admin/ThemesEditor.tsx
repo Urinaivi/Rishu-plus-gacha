@@ -3,6 +3,7 @@ import { useState } from "react";
 import { sb } from "@/lib/supabase/client";
 import { useCatalog } from "@/lib/catalog";
 import { field, fromLocalInput, toLocalInput } from "./common";
+import { AdminModal } from "./AdminModal";
 
 interface Form { id: string; isNew: boolean; name: string; description: string; kind: "event" | "permanent"; starts: string; ends: string; published: boolean; sort: number; imagePath: string | null }
 const blank = (): Form => ({ id: "", isNew: true, name: "", description: "", kind: "event", starts: toLocalInput(new Date().toISOString()), ends: "", published: false, sort: 0, imagePath: null });
@@ -76,7 +77,7 @@ export function ThemesEditor({ onMsg }: { onMsg: (m: string) => void }) {
         </div>
       ))}
       {f && (
-        <div className="card space-y-2 p-3 text-sm">
+        <AdminModal title={f.isNew ? "テーマを追加" : "テーマを編集"} onClose={() => { setF(null); setImg(null); }}>
           <input className={field} placeholder="ID（例: spring-2027）" value={f.id} disabled={!f.isNew} onChange={(e) => setF({ ...f, id: e.target.value })} />
           <input className={field} placeholder="テーマ名" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
           <input className={field} placeholder="説明" value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} />
@@ -87,8 +88,8 @@ export function ThemesEditor({ onMsg }: { onMsg: (m: string) => void }) {
           <label className="block text-xs">メイン画像（任意・PNG/JPEG/WebP・2MB以下）<input type="file" accept="image/png,image/jpeg,image/webp" className="block min-h-11 w-full" onChange={(e) => setImg(e.target.files?.[0] ?? null)} /></label>
           <label className="flex items-center gap-2"><input type="checkbox" className="size-5" checked={f.published} onChange={(e) => setF({ ...f, published: e.target.checked })} />公開する</label>
           <label className="block text-xs">表示順<input type="number" className={field} value={f.sort} onChange={(e) => setF({ ...f, sort: Number(e.target.value) })} /></label>
-          <div className="flex gap-2"><button className="btn btn-white flex-1" onClick={() => setF(null)}>閉じる</button><button className="btn btn-pink flex-1" onClick={save}>保存</button></div>
-        </div>
+          <button className="btn btn-pink w-full" onClick={save}>保存</button>
+        </AdminModal>
       )}
     </section>
   );
