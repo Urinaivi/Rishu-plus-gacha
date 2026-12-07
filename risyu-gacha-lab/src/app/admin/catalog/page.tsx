@@ -15,7 +15,7 @@ export default function CatalogAdmin() {
   const resetTestParts = async () => {
     if (!confirm("管理画面でテスト追加したランダムIDのパーツと画像をすべて削除しますか？シード済みの正式パーツは残ります。")) return;
     const { data, error } = await sb().rpc("admin_reset_test_parts");
-    setMsg(error ? `削除に失敗：${error.message}` : `テストパーツを${data}件削除しました`);
+    setMsg(error ? `削除に失敗：${error.message}` : `テストパーツを${data}件削除し、全ユーザーから没収しました`);
     reload();
   };
   if (!supabaseConfigured) return <p className="card p-4 text-center text-sm">Supabase接続後に利用できます</p>;

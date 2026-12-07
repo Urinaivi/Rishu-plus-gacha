@@ -58,9 +58,9 @@ export function ItemsEditor({ onMsg }: { onMsg: (m: string) => void }) {
     onMsg("アイテムを保存しました"); setF(null); setFile(null); reload();
   };
   const del = async (id: string) => {
-    if (!confirm("このアイテムを削除しますか？")) return;
-    const { error } = await sb().from("gacha_parts").delete().eq("id", id);
-    onMsg(error ? "削除できません（所持・履歴があります）。「排出対象にする」をオフにしてください" : "削除しました"); reload();
+    if (!confirm("このアイテムを削除しますか？所持・履歴・装備・コーデからも没収されます。")) return;
+    const { data, error } = await sb().rpc("admin_delete_part", { p_part: id });
+    onMsg(error ? `削除できません：${error.message}` : data ? "アイテムを削除し、全ユーザーから没収しました" : "このアイテムはすでに削除されています"); reload();
   };
 
   return (
