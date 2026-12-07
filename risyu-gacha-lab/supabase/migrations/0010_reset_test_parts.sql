@@ -71,7 +71,7 @@ begin
   for r in
     select id from gacha_parts
     where image_path like 'items/%'
-       or id ~ '^[^-]+-[0-9a-f]{8}$'
+      and theme_id <> 'starter'
   loop
     select admin_delete_part(r.id) into result;
     total := total + coalesce((result->>'deleted')::int, 0);

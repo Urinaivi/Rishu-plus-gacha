@@ -12,6 +12,13 @@ export default function CatalogAdmin() {
   const { isAdmin } = useAuth();
   const { rawParts, reload } = useCatalog();
   const [msg, setMsg] = useState("");
+  const restoreSeedParts = async () => {
+    if (!confirm("正式なシードパーツを不足分だけ復元しますか？テスト追加パーツは削除しません。")) return;
+    const { data, error } = await sb().rpc("admin_restore_seed_parts");
+    setMsg(error ? `復元に失敗：${error.message}${error.details ? ` / ${error.details}` : ""}${error.hint ? ` / ${error.hint}` : ""}` : `正式パーツを復元しました（排出対象${data}種）`);
+    reload();
+  };
+
   const resetTestParts = async () => {
     if (!confirm("管理画面でテスト追加したランダムIDのパーツと画像をすべて削除しますか？シード済みの正式パーツは残ります。")) return;
     const imagePaths = rawParts
@@ -34,7 +41,10 @@ export default function CatalogAdmin() {
       <Link href="/admin" className="text-sm underline">← 管理画面へ</Link>
       <h1 className="text-xl font-bold">テーマ・アイテム管理</h1>
       {msg && <p role="status" className="sticky top-2 z-10 rounded-xl bg-petal p-2 text-center text-sm shadow">{msg}</p>}
-      <button className="btn btn-white w-full" onClick={resetTestParts}>テスト追加パーツをすべて削除</button>
+      <div className="grid grid-cols-1 gap-2">
+        <button className="btn btn-pink w-full" onClick={restoreSeedParts}>正式パーツを復元</button>
+        <button className="btn btn-white w-full" onClick={resetTestParts}>テスト追加パーツをすべて削除</button>
+      </div>
       <ThemesEditor onMsg={setMsg} />
       <ItemsEditor onMsg={setMsg} />
       <SpriteImport onMsg={setMsg} />
