@@ -123,7 +123,7 @@ export function ItemsEditor({ onMsg }: { onMsg: (m: string) => void }) {
             <span className="opacity-70">既定：後ろ髪10／ボディ20／頬30／口40／目50／前髪60／ワンピース70／トップス80／パンツ90／靴100／ヘアアクセ105／アクセ110</span>
           </label>
           <label className="flex items-center gap-2"><input type="checkbox" className="size-5" checked={f.inPool} onChange={(e) => setF({ ...f, inPool: e.target.checked })} />排出対象にする</label>
-          <label className="block text-xs">画像（PNG・64×96）<input type="file" accept="image/png" className="block min-h-11 w-full" onChange={(e) => pickFile(e.target.files?.[0] ?? null)} /></label>
+          <label className="block text-xs">画像（PNG・1024×1536対応）<input type="file" accept="image/png" className="block min-h-11 w-full" onChange={(e) => pickFile(e.target.files?.[0] ?? null)} /></label>
           {warn && <p className="text-xs text-berry">{warn}</p>}
           <PartAdjustmentEditor category={f.category} name={f.name} src={previewUrl ?? imageUrlOf(f.imagePath)} value={f.adjustment}
             onChange={(adjustment) => setF({ ...f, adjustment })} />

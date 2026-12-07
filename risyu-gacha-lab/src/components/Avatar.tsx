@@ -26,7 +26,8 @@ function AdjustedLayer({ src, adjustment, width, height }: { src: string; adjust
         source.width = PART_WIDTH; source.height = PART_HEIGHT;
         const sourceContext = source.getContext("2d", { willReadFrequently: true });
         if (!sourceContext) throw new Error("画像データを読み込めません");
-        sourceContext.drawImage(image, 0, 0);
+        sourceContext.imageSmoothingEnabled = false;
+        sourceContext.drawImage(image, 0, 0, PART_WIDTH, PART_HEIGHT);
         const pixels = sourceContext.getImageData(0, 0, PART_WIDTH, PART_HEIGHT);
         sourcePixels.current = new Uint8ClampedArray(pixels.data);
         const canvas = canvasRef.current;

@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { defaultAnchor, defaultPartAdjustment, transformPartPixels } from "../src/lib/avatar/adjustment.ts";
+import { normalizePart } from "../src/lib/sprite.ts";
 import { layerAdjustments } from "../src/lib/avatar/equipment.ts";
 
 function pixels(points: [number, number][]) {
@@ -11,6 +12,14 @@ function pixels(points: [number, number][]) {
   }
   return data;
 }
+
+test("1024x1536 PNG is normalized to a 64x96 part", () => {
+  const rgba = new Uint8ClampedArray(1024 * 1536 * 4);
+  rgba.fill(255);
+  const result = normalizePart(1024, 1536, rgba);
+  assert.equal(result.ok, true);
+  assert.equal(result.cell?.data.length, 64 * 96 * 4);
+});
 
 test("category defaults place anchors on the relevant body landmarks", () => {
   assert.deepEqual(defaultAnchor("back_hair"), { anchorX: 32, anchorY: 8 });
