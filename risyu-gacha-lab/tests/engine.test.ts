@@ -9,6 +9,12 @@ function lcg(seed: number) { let s = seed; return () => ((s = (s * 1664525 + 101
 test("排出率の合計は100%", () => {
   assert.ok(ratesValid(DEFAULT_RATES.normal)); assert.ok(ratesValid(DEFAULT_RATES.guaranteed));
 });
+test("10連最終枠でR以上が無ければ存在するレアリティへ補完", () => {
+  const nOnly = items.filter((item) => item.rarity === "N");
+  const { pulls } = drawMany(nOnly, DEFAULT_RATES, lcg(3), 10, 0);
+  assert.equal(pulls[9].item.rarity, "N");
+});
+
 test("10連の最終枠はR以上", () => {
   for (let s = 1; s <= 500; s++) {
     const { pulls } = drawMany(items, DEFAULT_RATES, lcg(s), 10, 0);

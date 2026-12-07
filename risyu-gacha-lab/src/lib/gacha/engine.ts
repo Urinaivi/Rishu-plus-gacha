@@ -57,7 +57,8 @@ function pickRarity(table: RateTable, available: Set<Rarity>, rng: Rng, minRarit
     (r) => available.has(r) && table[r] > 0 && (!minRarity || RARITY_ORDER[r] >= RARITY_ORDER[minRarity]),
   );
   // 設定に該当するレアリティにアイテムが無い場合は、存在するR以上から均等に補完
-  const pool = cand.length ? cand : RARITIES.filter((r) => available.has(r) && (!minRarity || RARITY_ORDER[r] >= RARITY_ORDER[minRarity]));
+  let pool = cand.length ? cand : RARITIES.filter((r) => available.has(r) && (!minRarity || RARITY_ORDER[r] >= RARITY_ORDER[minRarity]));
+  if (!pool.length && available.size) pool = RARITIES.filter((r) => available.has(r));
   if (!pool.length) throw new Error("排出対象アイテムがありません");
   const w = pool.map((r) => (cand.length ? table[r] : 1));
   let x = rng() * w.reduce((a, b) => a + b, 0);

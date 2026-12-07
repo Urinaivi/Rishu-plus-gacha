@@ -50,7 +50,7 @@ function GachaInner() {
     setBusy(false);
     if (r.error === "network") { setError("通信に失敗しました。もう一度「引く」を押してください（二重消費はされません）"); return; } // pendingを保持＝同じrequestIdで再送
     setPending(null);
-    if (r.error) { setError(({ insufficient_coins: "コインが足りません", theme_unavailable: "このガチャは開催期間外です" } as Record<string, string>)[r.error] ?? "排出対象がありません"); return; }
+    if (r.error) { setError(({ insufficient_coins: "コインが足りません", theme_unavailable: "このガチャは開催期間外です", no_items: "このガチャに排出パーツがありません" } as Record<string, string>)[r.error] ?? "排出対象がありません"); return; }
     setResult(r.result!);
   };
 
@@ -94,8 +94,8 @@ function GachaInner() {
       <div className="text-right text-sm font-bold">💎 {state.coins.toLocaleString()}</div>
       {error && <p role="alert" className="rounded-xl bg-petal p-2 text-center text-sm text-berry">{error}</p>}
       <div className="grid grid-cols-2 gap-3">
-        <button className="btn btn-pink" disabled={state.coins < PRICE_SINGLE} onClick={() => ask(1)}>1回<br /><small>{PRICE_SINGLE}pt</small></button>
-        <button className="btn btn-pink" disabled={state.coins < PRICE_TEN} onClick={() => ask(10)}>10連<br /><small>{PRICE_TEN}pt</small></button>
+        <button className="btn btn-pink" disabled={state.coins < PRICE_SINGLE || pool.length === 0} onClick={() => ask(1)}>1回<br /><small>{PRICE_SINGLE}pt</small></button>
+        <button className="btn btn-pink" disabled={state.coins < PRICE_TEN || pool.length === 0} onClick={() => ask(10)}>10連<br /><small>{PRICE_TEN}pt</small></button>
       </div>
       <section className="card flex items-center gap-3 p-3">
         <div className="overflow-hidden" style={{ width: 96, height: 144 }}>

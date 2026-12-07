@@ -16,6 +16,7 @@ function DressInner() {
   const tryId = useSearchParams().get("try");
   const { items: ITEMS, starterItems: STARTER_ITEMS, allItemById, loading } = useCatalog();
   const [eq, setEq] = useState<Equipment | null>(null); // 一時状態（保存まで本データに反映しない）
+  const [undoStack, setUndoStack] = useState<Equipment[]>([]);
   const [cat, setCat] = useState<Category>("top");
   const [showAll, setShowAll] = useState(false);
   const [msg, setMsg] = useState("");
@@ -36,26 +37,45 @@ function DressInner() {
   if (!state || !eq || loading) return <p className="p-8 text-center">読み込み中…</p>;
 
   const unowned = equippedIds(eq).filter((id) => !state.owned[id]);
-  const pick = (id: string) => { const r = toggleItem(eq, allItemById.get(id)!); setMsg(r.error ?? ""); setEq(r.eq); };
-  const save = async () => { if (unowned.length) return; setMsg((await saveEquipment(eq)) ? "保存しました ✨" : "保存できませんでした。通信を確認してください"); };
+  const applyEq = (next: Equipment) => {
+    setUndoStack((stack) => [...stack.slice(-49), eq]);
+    setEq(next);
+  };
+  const undo = () => {
+    const previous = undoStack.at(-1);
+    if (!previous) return;
+    setEq(previous);
+    setUndoStack((stack) => stack.slice(0, -1));
+    setMsg("1つ前の状態に戻しました");
+  };
+  const pick = (id: string) => { const r = toggleItem(eq, allItemById.get(id)!); setMsg(r.error ?? ""); applyEq(r.eq); };
+  const save = async () => {
+    if (unowned.length) return;
+    const saved = await saveEquipment(eq);
+    setMsg(saved ? "保存しました ✨" : "保存できませんでした。通信を確認してください");
+    if (saved) setUndoStack([]);
+  };
   const saveOutfit = () => {
     if (unowned.length) return; const name = prompt("コーディネート名", `コーデ${state.outfits.length + 1}`);
     if (name) addOutfit(name, eq);
   };
   return (
     <main className="space-y-3">
-      <div className="card flex justify-center p-3" style={{ background: "linear-gradient(#FFF8FA,#FFE3EC)" }}><Avatar scale={4} layers={layerUrls(eq, (id) => allItemById.get(id))} adjustments={layerAdjustments(eq, (id) => allItemById.get(id))} /></div>
+      <div className="relative card flex justify-center p-3" style={{ background: "linear-gradient(#FFF8FA,#FFE3EC)" }}>
+        <div className="absolute right-2 top-2 z-10 flex max-w-[calc(100%-16px)] justify-end gap-1">
+          <button className="btn btn-white min-h-10 px-2 py-1 text-xs" disabled={!dirty || unowned.length > 0} onClick={save}>保存</button>
+          <button className="btn btn-white min-h-10 px-2 py-1 text-xs" onClick={() => { applyEq(DEFAULT_EQUIPMENT); setMsg(""); }}>初期状態に</button>
+          <button className="btn btn-white min-h-10 px-2 py-1 text-xs" disabled={unowned.length > 0} onClick={saveOutfit}>コーデ保存</button>
+          <button className="btn btn-white min-h-10 px-2 py-1 text-xs" disabled={!undoStack.length} onClick={undo}>戻す</button>
+        </div>
+        <Avatar scale={4} layers={layerUrls(eq, (id) => allItemById.get(id))} adjustments={layerAdjustments(eq, (id) => allItemById.get(id))} />
+      </div>
       {unowned.length > 0 && <p role="status" className="rounded-xl bg-honey p-2 text-center text-sm">未入手アイテムを試着中です（保存できません）</p>}
       {msg && <p role="status" className="text-center text-sm text-berry">{msg}</p>}
-      <div className="grid grid-cols-3 gap-2">
-        <button className="btn btn-pink px-2" disabled={!dirty || unowned.length > 0} onClick={save}>保存</button>
-        <button className="btn btn-white px-2" onClick={() => { setEq(DEFAULT_EQUIPMENT); setMsg(""); }}>初期状態に</button>
-        <button className="btn btn-white px-2" disabled={unowned.length > 0} onClick={saveOutfit}>コーデ保存</button>
-      </div>
       {state.outfits.length > 0 && (
         <div className="flex gap-2 overflow-x-auto">{state.outfits.map((o) => (
           <span key={o.id} className="card flex shrink-0 items-center gap-1 px-3 py-1 text-sm">
-            <button onClick={() => setEq(o.equipment)}>{o.name}</button>
+            <button onClick={() => applyEq(o.equipment)}>{o.name}</button>
             <button aria-label="削除" className="text-berry" onClick={() => removeOutfit(o.id)}>×</button>
           </span>))}</div>
       )}
@@ -69,8 +89,8 @@ function DressInner() {
           {[...eq.acc].reverse().map((id) => (
             <div key={id} className="flex items-center gap-2">
               <span className="flex-1">{allItemById.get(id)?.name}</span>
-              <button aria-label="手前へ" className="btn btn-white min-h-11 px-3 py-1 text-xs" onClick={() => setEq(moveAcc(eq, id, "front"))}>▲</button>
-              <button aria-label="奥へ" className="btn btn-white min-h-11 px-3 py-1 text-xs" onClick={() => setEq(moveAcc(eq, id, "back"))}>▼</button>
+              <button aria-label="手前へ" className="btn btn-white min-h-11 px-3 py-1 text-xs" onClick={() => applyEq(moveAcc(eq, id, "front"))}>▲</button>
+              <button aria-label="奥へ" className="btn btn-white min-h-11 px-3 py-1 text-xs" onClick={() => applyEq(moveAcc(eq, id, "back"))}>▼</button>
             </div>
           ))}
         </div>
