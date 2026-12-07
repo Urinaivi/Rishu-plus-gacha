@@ -116,7 +116,7 @@ begin
   return jsonb_build_object('batch_id', batch, 'total', p_count, 'counts', counts, 'pity_hits', pity_hits);
 end $$;
 
--- 管理者が事前作成したアカウントにプロフィール・スターターパーツ・初期装備を付与（無料10連×10回は列の既定値）
+-- 管理者が事前作成したアカウントにプロフィール・スターターパーツ・初期装備を付与
 create function handle_new_user() returns trigger language plpgsql security definer set search_path = public as $$
 begin
   insert into profiles (id, nickname) values (new.id, coalesce(new.raw_user_meta_data ->> 'nickname', split_part(new.email, '@', 1)));

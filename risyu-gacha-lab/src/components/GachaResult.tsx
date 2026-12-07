@@ -47,6 +47,7 @@ export function GachaResult({ result, onAgain }: { result: DrawResult; onAgain: 
         </div>
         {saveMsg && <p role="status" className="text-sm text-berry">{saveMsg}</p>}
         <div className="grid grid-cols-2 gap-3">
+          {pulls[0] && <Link href={`/dress?try=${encodeURIComponent(pulls[0].itemId)}`} className="btn btn-pink text-center">試着する</Link>}
           <button className="btn btn-pink" onClick={onAgain}>もう一度引く</button>
           <button className="btn btn-white" onClick={save}>📷 アルバムに保存</button>
           <Link href="/album" className="btn btn-white text-center">アルバムを見る</Link>

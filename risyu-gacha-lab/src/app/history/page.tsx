@@ -23,7 +23,6 @@ export default function History() {
                 <div className="text-xs opacity-70">{THEMES.find((t) => t.id === h.themeId)?.name}・{new Date(h.at).toLocaleString("ja-JP")}</div>
               </div>
               <div className="text-right text-xs">
-                <div>{h.free ? "無料" : "通常"}</div>
                 {h.guarantee !== "none" && <div className="text-berry">{h.guarantee === "pity" ? "天井確定" : "R以上確定枠"}</div>}
               </div>
             </li>

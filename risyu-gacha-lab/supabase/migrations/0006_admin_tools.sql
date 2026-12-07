@@ -29,7 +29,7 @@ begin
   delete from test_draw_history; get diagnostics n = row_count; return n;
 end $$;
 
--- 指定ユーザーのガチャ関連データを初期状態へ（コイン0・無料10連・天井0・所持/履歴/装備を初期化）。コイン減少は台帳に記録。
+-- 指定ユーザーのガチャ関連データを初期状態へ（コイン0・天井0・所持/履歴/装備を初期化）。コイン減少は台帳に記録。
 create function admin_reset_user(p_user uuid) returns int language plpgsql security definer set search_path = public as $$
 declare c int;
 begin
@@ -41,7 +41,7 @@ begin
   delete from user_items where user_id = p_user and part_id in (select id from gacha_parts where theme_id <> 'starter');
   delete from avatar_outfits where user_id = p_user;
   update avatar_equipment set equipment = '{"slots":{"eyes":"starter-eyes","mouth":"starter-mouth","front_hair":"starter-front","back_hair":"starter-back"},"acc":[]}' where user_id = p_user;
-  update profiles set coins = 0, free_tens = 10, pity_count = 0 where id = p_user;
+  update profiles set coins = 0, pity_count = 0 where id = p_user;
   if c > 0 then insert into point_ledger (user_id, delta, reason, created_by) values (p_user, -c, 'admin:reset_user', auth.uid()); end if;
   return 1;
 end $$;

@@ -6,7 +6,7 @@ import { sb } from "./client";
 export async function loadRemote(uid: string): Promise<GameState> {
   const c = sb();
   const [p, items, hist, eq, outfits] = await Promise.all([
-    c.from("profiles").select("nickname,coins,free_tens,pity_count").eq("id", uid).single(),
+    c.from("profiles").select("nickname,coins,pity_count").eq("id", uid).single(),
     c.from("user_items").select("part_id,count").eq("user_id", uid),
     c.from("draw_history").select("id,theme_id,part_id,rarity,is_free,guarantee,created_at").eq("user_id", uid).order("id", { ascending: false }).limit(100),
     c.from("avatar_equipment").select("equipment").eq("user_id", uid).maybeSingle(),
@@ -17,16 +17,16 @@ export async function loadRemote(uid: string): Promise<GameState> {
   for (const r of items.data ?? []) owned[r.part_id] = r.count;
   const history: HistoryEntry[] = (hist.data ?? []).map((h) => ({ id: String(h.id), at: h.created_at, themeId: h.theme_id, itemId: h.part_id, rarity: h.rarity as Rarity, free: h.is_free, guarantee: h.guarantee as Guarantee }));
   return {
-    nickname: p.data.nickname, coins: p.data.coins, freeTens: p.data.free_tens, pity: p.data.pity_count, owned, history, processed: {},
+    nickname: p.data.nickname, coins: p.data.coins, pity: p.data.pity_count, owned, history, processed: {},
     equipment: normalizeEquipment(eq.data?.equipment ?? { slots: {}, acc: [] }),
     outfits: (outfits.data ?? []) as GameState["outfits"],
   };
 }
 
-export async function drawRemote(a: { requestId: string; themeId: string; count: 1 | 10; useFree: boolean }): Promise<{ result?: DrawResult; error?: string }> {
-  const { data, error } = await sb().rpc("draw_gacha", { p_request_id: a.requestId, p_theme: a.themeId, p_count: a.count, p_use_free: a.useFree });
+export async function drawRemote(a: { requestId: string; themeId: string; count: 1 | 10 }): Promise<{ result?: DrawResult; error?: string }> {
+  const { data, error } = await sb().rpc("draw_gacha", { p_request_id: a.requestId, p_theme: a.themeId, p_count: a.count });
   if (error) {
-    const code = ["insufficient_coins", "no_free_ticket", "theme_unavailable", "no_items"].find((c) => error.message.includes(c));
+    const code = ["insufficient_coins", "theme_unavailable", "no_items"].find((c) => error.message.includes(c));
     return { error: code ?? "network" };
   }
   const d = data as { theme_id: string; count: 1 | 10; free: boolean; at: string; pulls: { item_id: string; rarity: Rarity; is_new: boolean; guarantee: Guarantee }[] };

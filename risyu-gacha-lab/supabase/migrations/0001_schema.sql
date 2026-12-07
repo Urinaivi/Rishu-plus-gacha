@@ -6,7 +6,6 @@ create table profiles (
   id uuid primary key references auth.users on delete cascade,
   nickname text not null, role text not null default 'user' check (role in ('user','admin')),
   coins integer not null default 0 check (coins >= 0),
-  free_tens integer not null default 10 check (free_tens >= 0),               -- 初回無料10連×10回。プロフィール作成時に1度だけ付与
   pity_count integer not null default 0 check (pity_count between 0 and 99),  -- 全テーマ共通
   created_at timestamptz not null default now()
 );

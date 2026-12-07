@@ -6,7 +6,7 @@ import { sb, supabaseConfigured } from "../supabase/client";
 import { useAuth } from "../supabase/auth";
 import { drawRemote, loadRemote } from "../supabase/remote";
 
-type DrawArgs = { requestId: string; themeId: string; count: 1 | 10; useFree: boolean };
+type DrawArgs = { requestId: string; themeId: string; count: 1 | 10 };
 /** Supabase設定あり＝本番モード(サーバー側抽選・DB保存)、なし＝デモモード(localStorage) */
 export function useGame() {
   const { userId } = useAuth();

@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useCatalog } from "@/lib/catalog";
 import { RARITIES, ratesTotal, ratesValid, type Rarity, type RateTable } from "@/lib/gacha/engine";
 
-interface Prof { id: string; nickname: string; role: string; coins: number; free_tens: number; pity_count: number }
+interface Prof { id: string; nickname: string; role: string; coins: number; pity_count: number }
 type Slot = "normal" | "guaranteed";
 const field = "min-h-11 rounded-xl border-2 border-rose bg-white px-3 text-sm";
 
@@ -30,7 +30,7 @@ export default function Admin() {
   const [forced, setForced] = useState<{ item_id: string; rarity: string }[] | null>(null);
 
   const load = useCallback(async () => {
-    const u = await sb().from("profiles").select("id,nickname,role,coins,free_tens,pity_count").order("created_at");
+    const u = await sb().from("profiles").select("id,nickname,role,coins,pity_count").order("created_at");
     setUsers((u.data ?? []) as Prof[]);
     const r = await sb().from("gacha_rates").select("slot,rarity,percent");
     const t: Record<Slot, RateTable> = { normal: { N: 0, R: 0, SR: 0, SSR: 0, SECRET: 0 }, guaranteed: { N: 0, R: 0, SR: 0, SSR: 0, SECRET: 0 } };
@@ -90,7 +90,7 @@ export default function Admin() {
         <input className={`${field} w-full`} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="付与理由（必須）" />
         {users.map((u) => (
           <div key={u.id} className="card space-y-2 p-3 text-sm">
-            <div className="flex justify-between"><b>{u.nickname}{u.role === "admin" ? "（管理者）" : ""}</b><span>💎{u.coins.toLocaleString()}　🎟{u.free_tens}　天井{u.pity_count}/100</span></div>
+            <div className="flex justify-between"><b>{u.nickname}{u.role === "admin" ? "（管理者）" : ""}</b><span>💎{u.coins.toLocaleString()}　天井{u.pity_count}/100</span></div>
             <div className="flex flex-wrap gap-2">
               {[100, 500, 1000, 10000].map((n) => <button key={n} className="btn btn-white px-3 py-1 text-sm" disabled={!reason.trim()} onClick={() => grant(u.id, n)}>+{n.toLocaleString()}</button>)}
               <input className={`${field} w-24`} inputMode="numeric" placeholder="任意" value={amount[u.id] ?? ""} onChange={(e) => setAmount({ ...amount, [u.id]: e.target.value })} />

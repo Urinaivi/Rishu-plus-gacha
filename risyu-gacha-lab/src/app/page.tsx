@@ -40,7 +40,6 @@ export default function Home() {
         </div>
         <div className="avatar-status">
           <span>図鑑 {rate}%</span>
-          <span>無料10連 あと{state.freeTens}回</span>
         </div>
       </section>
 

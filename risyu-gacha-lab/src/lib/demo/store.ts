@@ -7,14 +7,13 @@ export interface HistoryEntry { id: string; at: string; themeId: string; itemId:
 export interface PullResult { itemId: string; rarity: Rarity; isNew: boolean; guarantee: Guarantee }
 export interface DrawResult { requestId: string; themeId: string; count: 1 | 10; free: boolean; at: string; pulls: PullResult[] }
 export interface GameState {
-  nickname: string; coins: number; freeTens: number; pity: number;
+  nickname: string; coins: number; pity: number;
   owned: Record<string, number>; equipment: Equipment; outfits: { id: string; name: string; equipment: Equipment }[]; history: HistoryEntry[]; processed: Record<string, DrawResult>;
 }
 const KEY = "risyu-gacha-lab:demo:v1";
 
 export function initialState(nickname = "あなた"): GameState {
-  // 初回特典：無料10連×10回(=100回分)。state生成時に一度だけ付与。
-  return { nickname, coins: 1000, freeTens: 10, pity: 0, owned: { "starter-eyes": 1, "starter-mouth": 1, "starter-front": 1, "starter-back": 1 }, equipment: DEFAULT_EQUIPMENT, outfits: [], history: [], processed: {} };
+  return { nickname, coins: 1000, pity: 0, owned: { "starter-eyes": 1, "starter-mouth": 1, "starter-front": 1, "starter-back": 1 }, equipment: DEFAULT_EQUIPMENT, outfits: [], history: [], processed: {} };
 }
 export function loadState(): GameState {
   try {
@@ -35,25 +34,20 @@ export function loadState(): GameState {
 export function saveState(s: GameState) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {} }
 export function resetDemo(): GameState { const s = initialState(); saveState(s); return s; }
 
-export type DrawError = "insufficient_coins" | "no_free_ticket" | "no_items";
+export type DrawError = "insufficient_coins" | "no_items";
 /** 冪等：同じrequestIdは再実行せず保存済み結果を返す（二重消費・二重抽選の防止） */
 export function executeDraw(
-  state: GameState, a: { requestId: string; themeId: string; count: 1 | 10; useFree: boolean },
+  state: GameState, a: { requestId: string; themeId: string; count: 1 | 10 },
   rng = secureRng,
 ): { state: GameState; result?: DrawResult; error?: DrawError; replay?: boolean } {
   const done = state.processed[a.requestId];
   if (done) return { state, result: done, replay: true };
   const pool = ITEMS.filter((i) => i.themeId === a.themeId);
   if (!pool.length) return { state, error: "no_items" };
-  let { coins, freeTens } = state;
-  if (a.useFree) {
-    if (a.count !== 10 || freeTens < 1) return { state, error: "no_free_ticket" };
-    freeTens -= 1;
-  } else {
-    const cost = a.count === 10 ? PRICE_TEN : PRICE_SINGLE;
-    if (coins < cost) return { state, error: "insufficient_coins" };
-    coins -= cost;
-  }
+  let { coins } = state;
+  const cost = a.count === 10 ? PRICE_TEN : PRICE_SINGLE;
+  if (coins < cost) return { state, error: "insufficient_coins" };
+  coins -= cost;
   const { pulls, pityCount } = drawMany(pool, DEFAULT_RATES, rng, a.count, state.pity);
   const owned = { ...state.owned };
   const at = new Date().toISOString();
@@ -63,14 +57,14 @@ export function executeDraw(
     return { itemId: p.item.id, rarity: p.item.rarity, isNew, guarantee: p.guarantee };
   });
   const entries: HistoryEntry[] = results.map((r, i) => ({
-    id: `${a.requestId}-${i}`, at, themeId: a.themeId, itemId: r.itemId, rarity: r.rarity, free: a.useFree, guarantee: r.guarantee,
+    id: `${a.requestId}-${i}`, at, themeId: a.themeId, itemId: r.itemId, rarity: r.rarity, free: false, guarantee: r.guarantee,
   }));
-  const result: DrawResult = { requestId: a.requestId, themeId: a.themeId, count: a.count, free: a.useFree, at, pulls: results };
+  const result: DrawResult = { requestId: a.requestId, themeId: a.themeId, count: a.count, free: false, at, pulls: results };
   const processed = { ...state.processed, [a.requestId]: result };
   const keys = Object.keys(processed); // 保存肥大化防止：直近50リクエストのみ保持
   if (keys.length > 50) delete processed[keys[0]];
   return {
     result,
-    state: { ...state, coins, freeTens, pity: pityCount, owned, processed, history: [...entries.reverse(), ...state.history].slice(0, 100) },
+    state: { ...state, coins, pity: pityCount, owned, processed, history: [...entries.reverse(), ...state.history].slice(0, 100) },
   };
 }

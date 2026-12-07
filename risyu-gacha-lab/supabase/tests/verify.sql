@@ -22,19 +22,17 @@ begin
   delete from draw_requests where user_id in (a, b);
   delete from draw_history where user_id in (a, b);
   delete from user_items where user_id in (a, b) and part_id in (select id from gacha_parts where theme_id <> 'starter');
-  update profiles set coins = 5000, free_tens = 10, pity_count = 0 where id in (a, b);
+  update profiles set coins = 5000, pity_count = 0 where id in (a, b);
 
-  -- ===== [ガチャ] 無料10連×10回（A）=====
+  -- ===== [ガチャ] 通常課金10連（A）=====
   perform set_config('request.jwt.claims', json_build_object('sub', a::text, 'role', 'authenticated')::text, true);
   execute 'set local role authenticated';
-  for i in 1..10 loop perform draw_gacha(gen_random_uuid(), 'fantasy', 10, true); end loop;
-  e := null; begin perform draw_gacha(gen_random_uuid(), 'fantasy', 10, true); exception when others then e := sqlerrm; end;
+  perform draw_gacha(gen_random_uuid(), 'fantasy', 10);
   execute 'reset role';
-  select coins, free_tens, pity_count into v1, v2, v3 from profiles where id = a;
-  rep := rep || format(E'\n%s  無料10連を10回に分けて利用でき、コインは減らない  coins=%s free_tens=%s', case when v1 = 5000 and v2 = 0 then 'PASS' else 'FAIL' end, v1, v2);
-  rep := rep || format(E'\n%s  無料枠が尽きたら引けない  err=%s', case when e like '%no_free_ticket%' then 'PASS' else 'FAIL' end, e);
+  select coins, pity_count into v1, v2 from profiles where id = a;
+  rep := rep || format(E'\n%s  10連で900pt消費される  coins=%s pity=%s', case when v1 = 4100 and v2 >= 0 then 'PASS' else 'FAIL' end, v1, v2);
   select count(*) into v1 from draw_history where user_id = a and is_free;
-  rep := rep || format(E'\n%s  無料100回分が履歴に「無料」として記録  n=%s', case when v1 = 100 then 'PASS' else 'FAIL' end, v1);
+  rep := rep || format(E'\n%s  無料履歴を記録しない  n=%s', case when v1 = 0 then 'PASS' else 'FAIL' end, v1);
   select count(*) into v1 from draw_history where user_id = a and guarantee = 'pity' and rarity = 'SSR' and ssr_kind = 'pity';
   rep := rep || format(E'\n%s  無料分も天井に含まれ、100回目にSSR確定（1回だけ）  pity_rows=%s', case when v1 = 1 then 'PASS' else 'FAIL' end, v1);
   rep := rep || format(E'\n%s  確定SSRでカウントがリセット(0)  pity_count=%s', case when v3 = 0 then 'PASS' else 'FAIL' end, v3);
@@ -182,8 +180,8 @@ begin
     execute 'set local role authenticated';
     perform admin_reset_user(a);
     execute 'reset role';
-    select coins, free_tens, pity_count into v1, v2, v3 from profiles where id = a; select count(*) into rc from draw_history where user_id = a;
-    rep := rep || format(E'\n%s  ユーザーのガチャデータ初期化  coins=%s free=%s pity=%s history=%s', case when v1 = 0 and v2 = 10 and v3 = 0 and rc = 0 then 'PASS' else 'FAIL' end, v1, v2, v3, rc);
+    select coins, pity_count into v1, v2 from profiles where id = a; select count(*) into rc from draw_history where user_id = a;
+    rep := rep || format(E'\n%s  ユーザーのガチャデータ初期化  coins=%s pity=%s history=%s', case when v1 = 0 and v2 = 0 and rc = 0 then 'PASS' else 'FAIL' end, v1, v2, rc);
   end if;
 
   select (length(rep) - length(replace(rep, 'FAIL', ''))) / 4 into fails;
