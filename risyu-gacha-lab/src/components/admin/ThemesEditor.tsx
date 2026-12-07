@@ -35,9 +35,32 @@ export function ThemesEditor({ onMsg }: { onMsg: (m: string) => void }) {
     onMsg("テーマを保存しました"); setF(null); setImg(null); reload();
   };
   const del = async (id: string) => {
-    if (!confirm("このテーマを削除しますか？")) return;
+    if (!confirm("このシリーズを削除しますか？すべてのアイテム、所持、履歴、装備、コーデ、画像が削除され、パーツは全ユーザーから没収されます。")) return;
+    const partPaths = themes.find((theme) => theme.id === id)
+      ? (await sb().from("gacha_parts").select("image_path").eq("theme_id", id)).data?.map((part) => part.image_path).filter((path): path is string => !!path) ?? []
+      : [];
+    const { data: parts } = await sb().from("gacha_parts").select("id").eq("theme_id", id);
+    let deletedParts = 0;
+    for (const part of parts ?? []) {
+      const { data, error } = await sb().rpc("admin_delete_part", { p_part: part.id });
+      if (error) {
+        onMsg(`シリーズ削除に失敗：${error.message}${error.details ? ` / ${error.details}` : ""}${error.hint ? ` / ${error.hint}` : ""}`);
+        reload();
+        return;
+      }
+      deletedParts += data?.deleted ? 1 : 0;
+    }
+
+    const themeImage = themes.find((theme) => theme.id === id)?.imagePath;
     const { error } = await sb().from("gacha_themes").delete().eq("id", id);
-    onMsg(error ? "削除できません（アイテムや履歴があるテーマです）。非公開にしてください" : "削除しました"); reload();
+    if (error) {
+      onMsg(`シリーズ削除に失敗：${error.message}${error.details ? ` / ${error.details}` : ""}${error.hint ? ` / ${error.hint}` : ""}`);
+    } else {
+      const storagePaths = [...partPaths, ...(themeImage ? [themeImage] : [])].filter((path) => path.startsWith("items/") || path.startsWith("themes/"));
+      const storageError = storagePaths.length ? await sb().storage.from("parts").remove(storagePaths) : null;
+      onMsg(storageError?.error ? `シリーズデータは削除しましたが、画像削除に失敗：${storageError.error.message}` : `シリーズを削除し、全ユーザーから${deletedParts}種類のパーツを没収しました`);
+    }
+    reload();
   };
   const lock = !!f && !f.isNew && ended(f.ends ? fromLocalInput(f.ends) : null); // 終了済みは再開催不可
 
