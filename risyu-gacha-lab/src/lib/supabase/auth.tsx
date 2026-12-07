@@ -1,6 +1,7 @@
 "use client";
 import { createContext, useContext, useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
+import { Loading } from "@/components/Loading";
 import { sb, supabaseConfigured } from "./client";
 
 interface Auth { userId: string | null; isAdmin: boolean; signOut: () => void }
@@ -157,7 +158,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     return <>{children}</>;
   }
   if (authError) return <main className="card space-y-2 p-5 text-center"><h1 className="font-bold">ログインサービスに接続できません</h1><p className="text-sm">環境変数と通信状態を確認して、ページを再読み込みしてください。</p></main>;
-  if (session === undefined) return <p className="p-8 text-center">読み込み中…</p>;
+  if (session === undefined) return <Loading />;
   if (!session) return <LoginForm />;
   if (passwordRecovery) return <PasswordRecoveryForm onContinue={() => setPasswordRecovery(false)} />;
   return <Ctx.Provider value={{ userId: uid, isAdmin, signOut: () => sb().auth.signOut() }}>{children}</Ctx.Provider>;

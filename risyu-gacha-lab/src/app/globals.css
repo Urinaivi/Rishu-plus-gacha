@@ -17,7 +17,9 @@ body { background: radial-gradient(circle at 20% 0%, #FFE3EC 0, transparent 45%)
 .glow-SR { animation: pop .45s ease-out both, shine 1.4s 2; }
 .glow-SSR { animation: pop .6s ease-out both, shine 1s 3; }
 .glow-SECRET { animation: pop .8s ease-out both, shine .8s 4, rainbow 2s linear 2; }
-@media (prefers-reduced-motion: reduce) { .reveal,.glow-SR,.glow-SSR,.glow-SECRET { animation: none } }
+@keyframes loading-spin { to { transform: rotate(360deg); } }
+.loading-spinner { width:48px; height:48px; border:5px solid #F7A8C4; border-top-color:#C2527F; border-radius:50%; animation:loading-spin .8s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .reveal,.glow-SR,.glow-SSR,.glow-SECRET,.loading-spinner { animation: none } }
 
 /* ===== ガチャ演出 ===== */
 .stage { position: relative; height: 380px; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 28px; }

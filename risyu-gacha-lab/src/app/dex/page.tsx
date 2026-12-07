@@ -2,6 +2,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useGame } from "@/lib/demo/useGame";
+import { Loading } from "@/components/Loading";
 import { CATEGORY_LABEL } from "@/lib/gacha/demoData";
 import { useCatalog } from "@/lib/catalog";
 import { RARITIES, RARITY_ORDER, type Category, type Rarity } from "@/lib/gacha/engine";
@@ -20,7 +21,7 @@ export default function Dex() {
     const l = ITEMS.filter((i) => (themeId === "all" || i.themeId === themeId) && (cat === "all" || i.category === cat) && (rar === "all" || i.rarity === rar) && (!q || i.name.includes(q)));
     return l.sort((a, b) => sort === "name" ? a.name.localeCompare(b.name, "ja") : sort === "owned" ? (owned[b.id] ? 1 : 0) - (owned[a.id] ? 1 : 0) : RARITY_ORDER[b.rarity] - RARITY_ORDER[a.rarity]);
   }, [ITEMS, themeId, cat, rar, q, sort, owned]);
-  if (!state) return <p className="p-8 text-center">読み込み中…</p>;
+  if (!state) return <Loading />;
   const pct = (id: string) => { const t = ITEMS.filter((i) => i.themeId === id); return t.length ? Math.floor((t.filter((i) => owned[i.id]).length / t.length) * 100) : 0; };
   const sel = "min-h-11 rounded-full border-2 border-rose bg-white px-3 text-sm";
   return (

@@ -1,11 +1,12 @@
 "use client";
 import { useGame } from "@/lib/demo/useGame";
 import { useCatalog } from "@/lib/catalog";
+import { Loading } from "@/components/Loading";
 
 export default function History() {
   const { state } = useGame();
   const { themes: THEMES, itemById } = useCatalog();
-  if (!state) return <p className="p-8 text-center">読み込み中…</p>;
+  if (!state) return <Loading />;
   return (
     <main className="space-y-3">
       <h1 className="text-xl font-bold">ガチャ履歴（直近100回）</h1>

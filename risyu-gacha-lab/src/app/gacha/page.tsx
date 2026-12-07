@@ -8,6 +8,7 @@ import { PRICE_SINGLE, PRICE_TEN } from "@/lib/gacha/engine";
 import type { DrawResult } from "@/lib/demo/store";
 import { ItemTile } from "@/components/ItemTile";
 import { GachaResult } from "@/components/GachaResult";
+import { Loading } from "@/components/Loading";
 import { Avatar } from "@/components/Avatar";
 import { layerAdjustments, layerUrls } from "@/lib/avatar/equipment";
 
@@ -40,7 +41,7 @@ function GachaInner() {
   const inTab = active.filter((t) => t.kind === tab);
   const theme = inTab.find((t) => t.id === themeId) ?? inTab[0];
   const pool = useMemo(() => items.filter((i) => i.themeId === theme?.id), [items, theme]);
-  if (!state || loading) return <p className="p-8 text-center">読み込み中…</p>;
+  if (!state || loading) return <Loading />;
 
   const ask = (count: 1 | 10) => { setError(""); setPending({ requestId: crypto.randomUUID(), count }); };
   const confirmDraw = async () => {

@@ -5,12 +5,13 @@ import { useGame } from "@/lib/demo/useGame";
 import { useCatalog } from "@/lib/catalog";
 import { layerAdjustments, layerUrls } from "@/lib/avatar/equipment";
 import { Avatar } from "@/components/Avatar";
+import { Loading } from "@/components/Loading";
 
 export default function Home() {
   const { state, loadError, reset, demo } = useGame();
   const { signOut, isAdmin } = useAuth();
   const { items: ITEMS, allItemById } = useCatalog();
-  if (!state) return <p className="p-8 text-center">{loadError || "読み込み中…"}</p>;
+  if (!state) return loadError ? <p className="p-8 text-center">{loadError}</p> : <Loading />;
   const ownedKinds = ITEMS.filter((i) => state.owned[i.id]).length;
   const rate = ITEMS.length ? Math.round((ownedKinds / ITEMS.length) * 100) : 0;
   return (

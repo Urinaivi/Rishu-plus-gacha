@@ -8,6 +8,7 @@ import { DEFAULT_EQUIPMENT, equippedIds, isEquipped, layerAdjustments, layerUrls
 import type { Category } from "@/lib/gacha/engine";
 import { Avatar } from "@/components/Avatar";
 import { ItemTile } from "@/components/ItemTile";
+import { Loading } from "@/components/Loading";
 
 const CATS = Object.keys(CATEGORY_LABEL) as Category[];
 
@@ -34,7 +35,7 @@ function DressInner() {
     window.addEventListener("beforeunload", h); return () => window.removeEventListener("beforeunload", h);
   }, [dirty]);
   const list = useMemo(() => [...STARTER_ITEMS, ...ITEMS].filter((i) => i.category === cat && (showAll || state?.owned[i.id])), [cat, showAll, state, ITEMS, STARTER_ITEMS]);
-  if (!state || !eq || loading) return <p className="p-8 text-center">読み込み中…</p>;
+  if (!state || !eq || loading) return <Loading />;
 
   const unowned = equippedIds(eq).filter((id) => !state.owned[id]);
   const applyEq = (next: Equipment) => {

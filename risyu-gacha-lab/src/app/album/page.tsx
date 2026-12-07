@@ -2,11 +2,12 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useAlbum, type AlbumEntry } from "@/lib/album";
+import { Loading } from "@/components/Loading";
 
 export default function AlbumPage() {
   const { list, remove } = useAlbum();
   const [open, setOpen] = useState<AlbumEntry | null>(null);
-  if (!list) return <p className="p-8 text-center">読み込み中…</p>;
+  if (!list) return <Loading />;
   const label = (e: AlbumEntry) => `${e.meta.themeName}・${e.meta.count === 10 ? "10連" : "1回"}・${new Date(e.meta.at).toLocaleString("ja-JP")}`;
   return (
     <main className="space-y-3">
