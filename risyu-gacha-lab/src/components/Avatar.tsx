@@ -22,7 +22,6 @@ function AdjustedLayer({ src, adjustment, width, height }: { src: string; adjust
     image.onload = () => {
       if (disposed) return;
       try {
-        if (image.naturalWidth !== PART_WIDTH || image.naturalHeight !== PART_HEIGHT) throw new Error("画像サイズが64×96ではありません");
         const source = document.createElement("canvas");
         source.width = PART_WIDTH; source.height = PART_HEIGHT;
         const sourceContext = source.getContext("2d", { willReadFrequently: true });
