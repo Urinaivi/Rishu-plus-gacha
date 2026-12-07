@@ -10,12 +10,21 @@ import { SpriteImport } from "@/components/admin/SpriteImport";
 
 export default function CatalogAdmin() {
   const { isAdmin } = useAuth();
-  const { reload } = useCatalog();
+  const { rawParts, reload } = useCatalog();
   const [msg, setMsg] = useState("");
   const resetTestParts = async () => {
     if (!confirm("管理画面でテスト追加したランダムIDのパーツと画像をすべて削除しますか？シード済みの正式パーツは残ります。")) return;
+    const imagePaths = rawParts
+      .filter((part) => part.image_path?.startsWith("items/") || /^[^-]+-[0-9a-f]{8}$/.test(part.id))
+      .map((part) => part.image_path)
+      .filter((path): path is string => !!path);
     const { data, error } = await sb().rpc("admin_reset_test_parts");
-    setMsg(error ? `削除に失敗：${error.message}${error.details ? ` / ${error.details}` : ""}${error.hint ? ` / ${error.hint}` : ""}` : `テストパーツを${data}件削除し、全ユーザーから没収しました`);
+    if (error) {
+      setMsg(`削除に失敗：${error.message}${error.details ? ` / ${error.details}` : ""}${error.hint ? ` / ${error.hint}` : ""}`);
+    } else {
+      const storageError = imagePaths.length ? await sb().storage.from("parts").remove(imagePaths) : null;
+      setMsg(storageError?.error ? `データは削除しましたが、画像の削除に失敗：${storageError.error.message}` : `テストパーツを${data}件削除し、全ユーザーから没収しました`);
+    }
     reload();
   };
   if (!supabaseConfigured) return <p className="card p-4 text-center text-sm">Supabase接続後に利用できます</p>;

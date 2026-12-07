@@ -60,7 +60,14 @@ export function ItemsEditor({ onMsg }: { onMsg: (m: string) => void }) {
   const del = async (id: string) => {
     if (!confirm("このアイテムを削除しますか？所持・履歴・装備・コーデからも没収されます。")) return;
     const { data, error } = await sb().rpc("admin_delete_part", { p_part: id });
-    onMsg(error ? `削除できません：${error.message}${error.details ? ` / ${error.details}` : ""}${error.hint ? ` / ${error.hint}` : ""}` : data ? "アイテムを削除し、全ユーザーから没収しました" : "このアイテムはすでに削除されています"); reload();
+    if (!error && data?.deleted) {
+      if (data.image_path) {
+        const imageError = await sb().storage.from("parts").remove([data.image_path]).catch(() => null);
+        if (imageError?.error) onMsg(`データは削除しましたが、画像の削除に失敗：${imageError.error.message}`); else onMsg("アイテムと画像を削除し、全ユーザーから没収しました");
+      } else onMsg("アイテムを削除し、全ユーザーから没収しました");
+    } else if (error) onMsg(`削除できません：${error.message}${error.details ? ` / ${error.details}` : ""}${error.hint ? ` / ${error.hint}` : ""}`);
+    else onMsg("このアイテムはすでに削除されています");
+    reload();
   };
 
   return (
