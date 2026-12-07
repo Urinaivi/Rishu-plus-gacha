@@ -34,16 +34,33 @@ function LoginForm() {
 export function AuthGate({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [authError, setAuthError] = useState(false);
   useEffect(() => {
     if (!supabaseConfigured) return;
-    sb().auth.getSession().then(({ data }) => setSession(data.session));
-    const { data } = sb().auth.onAuthStateChange((_e, s) => setSession(s));
-    return () => data.subscription.unsubscribe();
+    let active = true;
+    let unsubscribe = () => {};
+    try {
+      const auth = sb().auth;
+      const { data } = auth.onAuthStateChange((_e, s) => { if (active) setSession(s); });
+      unsubscribe = () => data.subscription.unsubscribe();
+      auth.getSession().then(({ data }) => {
+        if (active) setSession(data.session);
+      }).catch(() => {
+        if (active) { setAuthError(true); setSession(null); }
+      });
+    } catch {
+      setAuthError(true);
+      setSession(null);
+    }
+    return () => { active = false; unsubscribe(); };
   }, []);
   const uid = session?.user.id ?? null;
   useEffect(() => {
     if (!uid) { setIsAdmin(false); return; }
-    sb().from("profiles").select("role").eq("id", uid).maybeSingle().then(({ data }) => setIsAdmin(data?.role === "admin")); // 表示用。実際の権限はDB(RLS/RPC)が検証
+    try {
+      sb().from("profiles").select("role").eq("id", uid).maybeSingle()
+        .then(({ data }) => setIsAdmin(data?.role === "admin"), () => setIsAdmin(false)); // 表示用。実際の権限はDB(RLS/RPC)が検証
+    } catch { setIsAdmin(false); }
   }, [uid]);
   if (!supabaseConfigured) {
     if (process.env.NODE_ENV === "production") {
@@ -56,6 +73,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     }
     return <>{children}</>;
   }
+  if (authError) return <main className="card space-y-2 p-5 text-center"><h1 className="font-bold">ログインサービスに接続できません</h1><p className="text-sm">環境変数と通信状態を確認して、ページを再読み込みしてください。</p></main>;
   if (session === undefined) return <p className="p-8 text-center">読み込み中…</p>;
   if (!session) return <LoginForm />;
   return <Ctx.Provider value={{ userId: uid, isAdmin, signOut: () => sb().auth.signOut() }}>{children}</Ctx.Provider>;

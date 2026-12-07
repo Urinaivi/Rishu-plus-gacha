@@ -32,16 +32,21 @@ export function CatalogProvider({ children }: { children: React.ReactNode }) {
   const [error, setError] = useState("");
   const reload = useCallback(async () => {
     if (!supabaseConfigured) return;
-    const [t, p] = await Promise.all([
-      sb().from("gacha_themes").select("*").order("sort_order"),
-      sb().from("gacha_parts").select("id,theme_id,name,description,category,rarity,image_path,in_pool,sort_order,adjustment,layer_order").order("sort_order").range(0, 4999),
-    ]);
-    if (t.error || p.error) { setError("カタログを読み込めませんでした"); setLoading(false); return; }
-    setThemes((t.data ?? []).filter((r) => r.id !== "starter").map((r, i) => ({
-      id: r.id, name: r.name, kind: r.kind, description: r.description ?? "", startsAt: r.starts_at, endsAt: r.ends_at, published: r.published, imagePath: r.image_url ?? undefined, imageUrl: imageUrlOf(r.image_url ?? null),
-      emoji: KNOWN.get(r.id)?.emoji ?? (r.kind === "event" ? "🎉" : "🎀"), color: KNOWN.get(r.id)?.color ?? COLORS[i % COLORS.length],
-    })));
-    setParts((p.data ?? []) as RawPart[]); setError(""); setLoading(false);
+    try {
+      const [t, p] = await Promise.all([
+        sb().from("gacha_themes").select("*").order("sort_order"),
+        sb().from("gacha_parts").select("id,theme_id,name,description,category,rarity,image_path,in_pool,sort_order,adjustment,layer_order").order("sort_order").range(0, 4999),
+      ]);
+      if (t.error || p.error) { setError("カタログを読み込めませんでした"); setLoading(false); return; }
+      setThemes((t.data ?? []).filter((r) => r.id !== "starter").map((r, i) => ({
+        id: r.id, name: r.name, kind: r.kind, description: r.description ?? "", startsAt: r.starts_at, endsAt: r.ends_at, published: r.published, imagePath: r.image_url ?? undefined, imageUrl: imageUrlOf(r.image_url ?? null),
+        emoji: KNOWN.get(r.id)?.emoji ?? (r.kind === "event" ? "🎉" : "🎀"), color: KNOWN.get(r.id)?.color ?? COLORS[i % COLORS.length],
+      })));
+      setParts((p.data ?? []) as RawPart[]); setError(""); setLoading(false);
+    } catch {
+      setError("カタログを読み込めませんでした");
+      setLoading(false);
+    }
   }, []);
   useEffect(() => { reload(); }, [reload]);
 
