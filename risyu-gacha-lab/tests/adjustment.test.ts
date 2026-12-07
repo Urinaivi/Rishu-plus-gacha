@@ -13,12 +13,19 @@ function pixels(points: [number, number][]) {
   return data;
 }
 
-test("1024x1536 PNG is normalized to a 64x96 part", () => {
+test("larger PNG is aspect-ratio normalized to a 64x96 part", () => {
   const rgba = new Uint8ClampedArray(1024 * 1536 * 4);
   rgba.fill(255);
   const result = normalizePart(1024, 1536, rgba);
   assert.equal(result.ok, true);
   assert.equal(result.cell?.data.length, 64 * 96 * 4);
+
+  const large = normalizePart(4096, 4096, new Uint8ClampedArray(4096 * 4096 * 4));
+  assert.equal(large.ok, true);
+  assert.equal(large.cell?.data.length, 64 * 96 * 4);
+
+  const tooLarge = normalizePart(4097, 4096, new Uint8ClampedArray(4097 * 4096 * 4));
+  assert.equal(tooLarge.ok, false);
 });
 
 test("category defaults place anchors on the relevant body landmarks", () => {

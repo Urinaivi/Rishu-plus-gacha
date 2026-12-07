@@ -30,7 +30,10 @@ test("規格外サイズ・縦横比違いは拒否（変形しない）", () =>
   assert.equal(splitSheet(300, 384, new Uint8ClampedArray(300 * 384 * 4)).ok, false);
   assert.equal(splitSheet(512, 384, new Uint8ClampedArray(512 * 384 * 4)).ok, false);
 });
-test("単体パーツは64×96のみ（整数倍可）", () => {
+test("単体パーツは任意サイズを64×96へアスペクト比保持で正規化する", () => {
   assert.ok(normalizePart(64, 96, new Uint8ClampedArray(64 * 96 * 4)).ok);
-  assert.equal(normalizePart(64, 64, new Uint8ClampedArray(64 * 64 * 4)).ok, false);
+  assert.ok(normalizePart(1024, 1536, new Uint8ClampedArray(1024 * 1536 * 4)).ok);
+  assert.ok(normalizePart(4096, 4096, new Uint8ClampedArray(4096 * 4096 * 4)).ok);
+  assert.equal(normalizePart(4097, 4096, new Uint8ClampedArray(4097 * 4096 * 4)).ok, false);
+  assert.equal(normalizePart(64, 64, new Uint8ClampedArray(64 * 64 * 4)).ok, true);
 });

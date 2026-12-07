@@ -38,6 +38,8 @@ export function ItemsEditor({ onMsg }: { onMsg: (m: string) => void }) {
 
   const pickFile = async (fl: File | null) => {
     setFile(null); setWarn(""); if (!fl) return;
+    if (fl.type !== "image/png") return onMsg("PNG画像を選択してください");
+    if (fl.size > 20 * 1024 * 1024) return onMsg("画像が大きすぎます（20MBまで）");
     const img = await fileToRgba(fl); const r = normalizePart(img.width, img.height, img.data);
     if (!r.ok) return onMsg(r.error!);
     setFile(fl); setWarn(r.warning ?? "");
@@ -123,7 +125,7 @@ export function ItemsEditor({ onMsg }: { onMsg: (m: string) => void }) {
             <span className="opacity-70">既定：後ろ髪10／ボディ20／頬30／口40／目50／前髪60／ワンピース70／トップス80／パンツ90／靴100／ヘアアクセ105／アクセ110</span>
           </label>
           <label className="flex items-center gap-2"><input type="checkbox" className="size-5" checked={f.inPool} onChange={(e) => setF({ ...f, inPool: e.target.checked })} />排出対象にする</label>
-          <label className="block text-xs">画像（PNG・1024×1536対応）<input type="file" accept="image/png" className="block min-h-11 w-full" onChange={(e) => pickFile(e.target.files?.[0] ?? null)} /></label>
+          <label className="block text-xs">画像（PNG・最大4096×4096・20MBまで）<input type="file" accept="image/png" className="block min-h-11 w-full" onChange={(e) => pickFile(e.target.files?.[0] ?? null)} /></label>
           {warn && <p className="text-xs text-berry">{warn}</p>}
           <PartAdjustmentEditor category={f.category} name={f.name} src={previewUrl ?? imageUrlOf(f.imagePath)} value={f.adjustment}
             onChange={(adjustment) => setF({ ...f, adjustment })} />

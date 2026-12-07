@@ -37,10 +37,35 @@ export function splitSheet(width: number, height: number, rgba: Uint8ClampedArra
   return { ok: true, scale, errors: [], warnings, cells };
 }
 
-/** 単体パーツ画像（64×96、またはその整数倍）の検証＋64×96化 */
+const MAX_PART_WIDTH = 4096;
+const MAX_PART_HEIGHT = 4096;
+
+/** 任意サイズの単体パーツを、縦横比を保って64×96キャンバスへ中央配置で正規化する。 */
 export function normalizePart(width: number, height: number, rgba: Uint8ClampedArray): { ok: boolean; error?: string; warning?: string; cell?: Cell } {
-  const scale = width / CELL_W;
-  if (!Number.isInteger(scale) || scale < 1 || height !== CELL_H * scale) return { ok: false, error: `画像サイズが規格外です（${width}×${height}）。64×96、またはその整数倍にしてください。` };
-  const cell = extractCell(rgba, width, scale, 0, 0);
-  return { ok: true, cell, warning: cell.blurry ? "ドットの境界に補間が見つかりました。元の64×96画像を推奨します。" : undefined };
+  if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1)
+    return { ok: false, error: "画像サイズを読み取れませんでした。" };
+  if (width > MAX_PART_WIDTH || height > MAX_PART_HEIGHT)
+    return { ok: false, error: `画像が大きすぎます（${width}×${height}）。最大${MAX_PART_WIDTH}×${MAX_PART_HEIGHT}pxまで対応します。` };
+  if (rgba.length !== width * height * 4)
+    return { ok: false, error: "画像データが不完全です。" };
+
+  const out = new Uint8ClampedArray(CELL_W * CELL_H * 4);
+  const scale = Math.min(CELL_W / width, CELL_H / height);
+  const dw = Math.max(1, Math.round(width * scale));
+  const dh = Math.max(1, Math.round(height * scale));
+  const dx = Math.floor((CELL_W - dw) / 2);
+  const dy = Math.floor((CELL_H - dh) / 2);
+  let empty = true;
+
+  for (let y = 0; y < dh; y++) {
+    const sy = Math.min(height - 1, Math.floor(y * height / dh));
+    for (let x = 0; x < dw; x++) {
+      const sx = Math.min(width - 1, Math.floor(x * width / dw));
+      const from = (sy * width + sx) * 4;
+      const to = ((dy + y) * CELL_W + dx + x) * 4;
+      for (let k = 0; k < 4; k++) out[to + k] = rgba[from + k];
+      if (rgba[from + 3] !== 0) empty = false;
+    }
+  }
+  return { ok: true, cell: { data: out, empty, blurry: false }, warning: width !== CELL_W || height !== CELL_H ? `${width}×${height}pxを64×96pxへ縦横比を保って縮小しました。` : undefined };
 }
