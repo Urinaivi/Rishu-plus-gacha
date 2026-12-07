@@ -1,5 +1,5 @@
 -- 指定パーツを削除し、全ユーザーから没収する管理者専用処理。
-create function admin_delete_part(p_part text) returns int language plpgsql security definer set search_path = public, storage as $$
+create or replace function admin_delete_part(p_part text) returns int language plpgsql security definer set search_path = public, storage as $$
 declare image text; n int;
 begin
   if not is_admin() then raise exception 'forbidden'; end if;
@@ -35,7 +35,7 @@ begin
 end $$;
 
 -- テスト作成されたパーツを一括削除し、全ユーザーから没収する。
-create function admin_reset_test_parts() returns int language plpgsql security definer set search_path = public as $$
+create or replace function admin_reset_test_parts() returns int language plpgsql security definer set search_path = public as $$
 declare r record; total int := 0; n int;
 begin
   if not is_admin() then raise exception 'forbidden'; end if;
