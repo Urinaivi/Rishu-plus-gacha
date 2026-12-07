@@ -1,6 +1,22 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { initialState, executeDraw } from "../src/lib/demo/store.ts";
+import { initialState, executeDraw, loadState } from "../src/lib/demo/store.ts";
+
+test("不正な保存状態でも装備と所持データを安全な形で復元する", () => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    value: { getItem: () => JSON.stringify({ owned: null, equipment: { slots: null, acc: null } }) },
+  });
+  try {
+    const state = loadState();
+    assert.deepEqual(state.owned, initialState().owned);
+    assert.deepEqual(state.equipment, { slots: {}, acc: [] });
+  } finally {
+    if (original) Object.defineProperty(globalThis, "localStorage", original);
+    else delete (globalThis as { localStorage?: Storage }).localStorage;
+  }
+});
 
 test("1回100pt/10連900pt、不足時は引けない", () => {
   let s = initialState();

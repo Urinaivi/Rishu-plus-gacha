@@ -1,4 +1,4 @@
-import type { Equipment } from "../avatar/equipment";
+import { normalizeEquipment } from "../avatar/equipment";
 import type { Guarantee, Rarity } from "../gacha/engine";
 import type { DrawResult, GameState, HistoryEntry } from "../demo/store";
 import { sb } from "./client";
@@ -18,7 +18,7 @@ export async function loadRemote(uid: string): Promise<GameState> {
   const history: HistoryEntry[] = (hist.data ?? []).map((h) => ({ id: String(h.id), at: h.created_at, themeId: h.theme_id, itemId: h.part_id, rarity: h.rarity as Rarity, free: h.is_free, guarantee: h.guarantee as Guarantee }));
   return {
     nickname: p.data.nickname, coins: p.data.coins, freeTens: p.data.free_tens, pity: p.data.pity_count, owned, history, processed: {},
-    equipment: (eq.data?.equipment as Equipment) ?? { slots: {}, acc: [] },
+    equipment: normalizeEquipment(eq.data?.equipment ?? { slots: {}, acc: [] }),
     outfits: (outfits.data ?? []) as GameState["outfits"],
   };
 }

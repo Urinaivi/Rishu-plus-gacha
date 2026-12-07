@@ -1,7 +1,7 @@
 // デモモード：ブラウザのlocalStorageに保存。端末間では共有されない（Supabase接続後に本番化）。
 import { drawMany, DEFAULT_RATES, PRICE_SINGLE, PRICE_TEN, secureRng, type Guarantee, type Rarity } from "../gacha/engine";
 import { ITEMS } from "../gacha/demoData";
-import { DEFAULT_EQUIPMENT, type Equipment } from "../avatar/equipment";
+import { DEFAULT_EQUIPMENT, normalizeEquipment, type Equipment } from "../avatar/equipment";
 
 export interface HistoryEntry { id: string; at: string; themeId: string; itemId: string; rarity: Rarity; free: boolean; guarantee: Guarantee }
 export interface PullResult { itemId: string; rarity: Rarity; isNew: boolean; guarantee: Guarantee }
@@ -17,7 +17,19 @@ export function initialState(nickname = "あなた"): GameState {
   return { nickname, coins: 1000, freeTens: 10, pity: 0, owned: { "starter-eyes": 1, "starter-mouth": 1, "starter-front": 1, "starter-back": 1 }, equipment: DEFAULT_EQUIPMENT, outfits: [], history: [], processed: {} };
 }
 export function loadState(): GameState {
-  try { const s = localStorage.getItem(KEY); if (s) return { ...initialState(), ...JSON.parse(s) } as GameState; } catch {}
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(KEY) ?? "null");
+    if (saved && typeof saved === "object" && !Array.isArray(saved)) {
+      const value = saved as Partial<GameState>;
+      const defaults = initialState();
+      return {
+        ...defaults,
+        ...value,
+        owned: value.owned && typeof value.owned === "object" && !Array.isArray(value.owned) ? value.owned : defaults.owned,
+        equipment: value.equipment === undefined ? defaults.equipment : normalizeEquipment(value.equipment),
+      };
+    }
+  } catch {}
   return initialState();
 }
 export function saveState(s: GameState) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {} }

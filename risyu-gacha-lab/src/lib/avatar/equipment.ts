@@ -9,6 +9,16 @@ export const DEFAULT_EQUIPMENT: Equipment = {
 };
 const isAcc = (c: Category) => c === "acc" || c === "hair_acc";
 
+export function normalizeEquipment(value: unknown): Equipment {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return { slots: {}, acc: [] };
+  const raw = value as { slots?: unknown; acc?: unknown };
+  const slots = raw.slots && typeof raw.slots === "object" && !Array.isArray(raw.slots)
+    ? Object.fromEntries(Object.entries(raw.slots).filter(([, id]) => typeof id === "string")) as Equipment["slots"]
+    : {};
+  const acc = Array.isArray(raw.acc) ? raw.acc.filter((id): id is string => typeof id === "string").slice(0, MAX_ACC) : [];
+  return { slots, acc };
+}
+
 export const BASE_BODY_LAYER = 20;
 export const DEFAULT_LAYER_ORDER: Record<Category, number> = {
   back_hair: 10,
