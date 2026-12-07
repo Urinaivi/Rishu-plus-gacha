@@ -9,8 +9,12 @@ import "./globals.css";
 const body = Zen_Maru_Gothic({ subsets: ["latin"], weight: ["400", "700"], variable: "--font-body" });
 const pixel = DotGothic16({ subsets: ["latin"], weight: "400", variable: "--font-pixel" });
 
-export const metadata: Metadata = { title: "Risyu+ Gacha Lab" };
-export const viewport: Viewport = { width: "device-width", initialScale: 1 };
+export const metadata: Metadata = {
+  title: "Risyu+ Gacha Lab",
+  icons: { apple: "/apple-touch-icon.png" },
+  manifest: "/manifest.webmanifest",
+};
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#FFF8FA" };
 
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
