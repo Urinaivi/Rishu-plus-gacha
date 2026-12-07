@@ -18,9 +18,20 @@ function PasswordResetRequest({ onBack }: { onBack: () => void }) {
     setBusy(true); setErr("");
     try {
       const { error } = await sb().auth.resetPasswordForEmail(email.trim(), { redirectTo: window.location.origin });
-      if (error) setErr("再設定メールを送信できませんでした。通信とメールアドレスを確認してください");
-      else setSent(true);
-    } catch { setErr("再設定メールを送信できませんでした。通信を確認してください"); }
+      if (!error) { setSent(true); return; }
+      const message = error.message.toLowerCase();
+      if (message.includes("redirect") || message.includes("url") || message.includes("path")) {
+        setErr(`戻り先URLがSupabaseに許可されていません。Authentication > URL Configuration > Redirect URLsに ${window.location.origin}/** を追加してください`);
+      } else if (error.status === 429) {
+        setErr("メール送信回数の上限に達しました。時間をおいてから再度お試しください");
+      } else if (typeof error.status === "number" && error.status >= 500) {
+        setErr("Supabaseからメールを送信できません。SupabaseのAuthログとメール送信設定を確認してください");
+      } else {
+        setErr(`Supabase認証APIが送信を拒否しました（HTTP ${error.status}）。メールアドレスとSupabase設定を確認してください`);
+      }
+    } catch {
+      setErr("Supabase APIへ接続できません。ネットワーク、Supabase URL、Publishable keyを確認してください");
+    }
     finally { setBusy(false); }
   };
   return (

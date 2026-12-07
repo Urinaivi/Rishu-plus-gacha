@@ -7,7 +7,7 @@
    - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
    （service_role / secret キーは不要。入れないでください）
 4. **Deploy** → 発行されたURLを二人に共有。
-5. **Supabase側**：Authentication → URL Configuration の Site URL にそのURLを設定（メールのリンクを使う場合のみ必要）。
+5. **Supabase側**：Authentication → URL Configuration で Site URL に本番URLを設定し、Redirect URLs に実際に使うアプリURLを追加（例：`https://your-app.vercel.app/**`）。パスワード再設定メールはアクセス中のURLへ戻るため、VercelのPreview URLで試す場合は、そのPreview URLも許可してください。
 6. 公開前の確認：`docs/SETUP.md` の手順と `supabase/tests/verify.sql` をすべて通す。
 
 ## 注意
