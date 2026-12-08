@@ -1,19 +1,64 @@
 "use client";
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { useAuth } from "@/lib/supabase/auth";
 import { useGame } from "@/lib/demo/useGame";
 import { useCatalog } from "@/lib/catalog";
-import { DEFAULT_EQUIPMENT, layerAdjustments, layerUrls } from "@/lib/avatar/equipment";
+import { DEFAULT_EQUIPMENT, layerAdjustments, layerUrls, type Equipment } from "@/lib/avatar/equipment";
 import { Avatar } from "@/components/Avatar";
 import { Loading } from "@/components/Loading";
+import { sb, supabaseConfigured } from "@/lib/supabase/client";
+import { loadPartnerEquipment } from "@/lib/supabase/remote";
 
 export default function Home() {
   const { state, loadError, reset, demo } = useGame();
-  const { signOut, isAdmin } = useAuth();
+  const { userId, signOut, isAdmin } = useAuth();
   const { items: ITEMS, allItemById } = useCatalog();
+  const [partnerEquipment, setPartnerEquipment] = useState<Equipment | null>(null);
+  const [partnerError, setPartnerError] = useState("");
+  const [partnerRealtimeError, setPartnerRealtimeError] = useState("");
+  useEffect(() => {
+    if (!supabaseConfigured) {
+      setPartnerEquipment(DEFAULT_EQUIPMENT);
+      return;
+    }
+    if (!userId) return;
+    let active = true;
+    const refreshPartner = async () => {
+      try {
+        const equipment = await loadPartnerEquipment(userId);
+        if (active) {
+          setPartnerEquipment(equipment);
+          setPartnerError("");
+        }
+      } catch {
+        if (active) setPartnerError("相手のアバターを読み込めませんでした。通信を確認してください");
+      }
+    };
+    void refreshPartner();
+    const channel = sb()
+      .channel(`partner-avatar:${userId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "avatar_equipment" }, () => {
+        void refreshPartner();
+      })
+      .subscribe((status) => {
+        if (active) {
+          if (status === "SUBSCRIBED") setPartnerRealtimeError("");
+          if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+            setPartnerRealtimeError("相手のアバター更新を受信できません。通信を確認してください");
+          }
+        }
+      });
+    return () => {
+      active = false;
+      void sb().removeChannel(channel);
+    };
+  }, [userId]);
   if (!state) return loadError ? <p className="p-8 text-center">{loadError}</p> : <Loading />;
   const ownedKinds = ITEMS.filter((i) => state.owned[i.id]).length;
   const rate = ITEMS.length ? Math.round((ownedKinds / ITEMS.length) * 100) : 0;
+  if (!partnerEquipment && !partnerError) return <Loading />;
+  const displayedPartnerEquipment = partnerEquipment ?? DEFAULT_EQUIPMENT;
   return (
     <main className="gacha-home space-y-5">
       <header className="gacha-home-header">
@@ -42,14 +87,17 @@ export default function Home() {
         <div className="avatar-motion avatar-motion-partner" aria-label="相手のキャラ">
           <Avatar
             scale={2}
-            layers={layerUrls(DEFAULT_EQUIPMENT, (id) => allItemById.get(id))}
-            adjustments={layerAdjustments(DEFAULT_EQUIPMENT, (id) => allItemById.get(id))}
+            layers={layerUrls(displayedPartnerEquipment, (id) => allItemById.get(id))}
+            adjustments={layerAdjustments(displayedPartnerEquipment, (id) => allItemById.get(id))}
           />
         </div>
         <div className="avatar-status">
           <span>図鑑 {rate}%</span>
         </div>
       </section>
+      {(partnerError || partnerRealtimeError) && (
+        <p role="status" className="text-center text-xs text-berry">{partnerError || partnerRealtimeError}</p>
+      )}
 
       <section className="home-menu-section" aria-label="メニュー">
         <div className="section-heading compact">

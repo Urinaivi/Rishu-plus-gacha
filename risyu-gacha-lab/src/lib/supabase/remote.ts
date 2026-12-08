@@ -1,4 +1,4 @@
-import { normalizeEquipment } from "../avatar/equipment";
+import { DEFAULT_EQUIPMENT, normalizeEquipment } from "../avatar/equipment";
 import type { Guarantee, Rarity } from "../gacha/engine";
 import type { DrawResult, GameState, HistoryEntry } from "../demo/store";
 import { sb } from "./client";
@@ -21,6 +21,16 @@ export async function loadRemote(uid: string): Promise<GameState> {
     equipment: normalizeEquipment(eq.data?.equipment ?? { slots: {}, acc: [] }),
     outfits: (outfits.data ?? []) as GameState["outfits"],
   };
+}
+
+export async function loadPartnerEquipment(uid: string) {
+  const { data, error } = await sb().from("avatar_equipment")
+    .select("equipment")
+    .neq("user_id", uid)
+    .limit(1)
+    .maybeSingle();
+  if (error) throw error;
+  return normalizeEquipment(data?.equipment ?? DEFAULT_EQUIPMENT);
 }
 
 export async function drawRemote(a: { requestId: string; themeId: string; count: 1 | 10 }): Promise<{ result?: DrawResult; error?: string }> {
