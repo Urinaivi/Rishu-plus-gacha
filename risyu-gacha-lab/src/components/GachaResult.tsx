@@ -1,4 +1,5 @@
 "use client";
+import { TicketIcon } from "@/components/Ticket";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useCatalog } from "@/lib/catalog";
@@ -42,16 +43,16 @@ export function GachaResult({ result, onAgain }: { result: DrawResult; onAgain: 
         <div className={`grid gap-2 ${pulls.length === 1 ? "mx-auto w-44 grid-cols-1" : "grid-cols-5"}`}>
           {pulls.map((p, i) => (
             <div key={i} className={`r-${p.rarity} rounded-2xl ${p.rarity === "SSR" || p.rarity === "SECRET" ? "glow-" + p.rarity : ""}`}>
-              <ItemTile item={get(p.itemId)} badge={p.isNew ? "NEW" : p.points ? `+${p.points}pt` : undefined} />
+              <ItemTile item={get(p.itemId)} badge={p.isNew ? "NEW" : p.points ? `+${p.points}チケット` : undefined} />
             </div>
           ))}
         </div>
-        {bonus > 0 && <p className="card p-2 text-sm font-bold text-berry">ダブりを 💎{bonus.toLocaleString()}pt に変換しました</p>}
+        {bonus > 0 && <p className="card p-2 text-sm font-bold text-berry">ダブりを <TicketIcon className="h-5 w-auto" /> {bonus.toLocaleString()}チケットに変換しました</p>}
         {saveMsg && <p role="status" className="text-sm text-berry">{saveMsg}</p>}
         <div className="grid grid-cols-2 gap-3">
           {pulls[0] && <Link href={`/dress?try=${encodeURIComponent(pulls[0].itemId)}`} className="btn btn-pink text-center">着換えへ</Link>}
           <button className="btn btn-pink" onClick={onAgain}>もう一度引く</button>
-          <button className="btn btn-white" onClick={save}>📷 アルバムに保存</button>
+          <button className="btn btn-white" onClick={save}><img src="/ui/album.png" alt="" aria-hidden="true" className="mr-1 inline-block h-5 w-5 object-contain align-middle" />アルバムに保存</button>
           <Link href="/album" className="btn btn-white text-center">アルバムを見る</Link>
           <Link href="/" className="btn btn-white text-center">ホームへ</Link>
         </div>
@@ -67,13 +68,13 @@ export function GachaResult({ result, onAgain }: { result: DrawResult; onAgain: 
       <button type="button" aria-label="タップで進む" className={`stage stage-${cur.rarity} r-${cur.rarity} w-full`} onClick={() => (stage === 0 ? setStage(1) : setShown(shown + 1))}>
         {fx.rainbow && <div className="rainbow-bg" />}
         {stage === 0 ? (
-          <div className="orb" style={{ ["--orb" as string]: fx.orb }}>💎</div>
+          <div className="orb" style={{ ["--orb" as string]: fx.orb }}><img src="/ui/gift.png" alt="" aria-hidden="true" className="h-16 w-16 object-contain" /></div>
         ) : (
           <div key={shown} className="flex flex-col items-center">
             {fx.flash && <div className="flash" />}
             {fx.banner && <div className="banner">{fx.banner}</div>}
             {Array.from({ length: fx.particles }, (_, i) => { const p = particle(i, fx.particles); return <span key={i} className="pt" style={{ ["--dx" as string]: `${p.dx}px`, ["--dy" as string]: `${p.dy}px`, ["--d" as string]: `${p.delay}s` }}>{fx.emojis[i % fx.emojis.length]}</span>; })}
-            <div className={`w-44 glow-${cur.rarity} reveal rounded-2xl`}><ItemTile item={item} badge={cur.isNew ? "NEW" : cur.points ? `+${cur.points}pt` : "重複"} /></div>
+            <div className={`w-44 glow-${cur.rarity} reveal rounded-2xl`}><ItemTile item={item} badge={cur.isNew ? "NEW" : cur.points ? `+${cur.points}チケット` : "重複"} /></div>
             <p className="mt-3 text-xs">タップで次へ</p>
           </div>
         )}

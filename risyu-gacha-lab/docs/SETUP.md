@@ -11,7 +11,7 @@
    `update profiles set role = 'admin' where id = (select id from auth.users where email = '管理者のメール');`
 5. **環境変数**：`.env.local`（Vercelでは Project Settings → Environment Variables）に
    `NEXT_PUBLIC_SUPABASE_URL` と `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` を設定。
-6. `npm install && npm run dev` → ログイン → 管理画面でコインを付与して動作確認。
+6. `npm install && npm run dev` → ログイン → 管理画面でチケットを付与して動作確認。
 
 注意：`strawberry`テーマは2026-12-31で開催終了になります（終了後は引けません）。`gacha_themes.ends_at` を更新してください。
 

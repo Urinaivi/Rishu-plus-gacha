@@ -6,8 +6,10 @@ import { CATEGORY_LABEL } from "@/lib/gacha/demoData";
 import { RARITIES, type Category, type Rarity } from "@/lib/gacha/engine";
 import { defaultPartAdjustment, normalizePartAdjustment } from "@/lib/avatar/adjustment";
 import { normalizePart } from "@/lib/sprite";
-import { cellToBlob, cellToDataUrl, fileToRgba } from "@/lib/spriteBrowser";
+import { cellToBlob, cellToDataUrl, fileToRgba, rgbaToDataUrl } from "@/lib/spriteBrowser";
 import { checkPartFile } from "@/lib/image";
+import { cropRgba, type Rect, type Rgba } from "@/lib/crop";
+import { CropEditor } from "./CropEditor";
 import { field, rid } from "./common";
 import { PartAdjustmentEditor } from "./PartAdjustmentEditor";
 import { defaultLayerOrder } from "@/lib/avatar/equipment";
@@ -26,6 +28,8 @@ export function ItemsEditor({ onMsg }: { onMsg: (m: string) => void }) {
   const [rarityFilter, setRarityFilter] = useState<Rarity | "all">("all");
   const [picked, setPicked] = useState<Picked | null>(null);
   const [warn, setWarn] = useState("");
+  const [source, setSource] = useState<(Rgba & { url: string }) | null>(null); // 切り取り元（PNGのみ）
+  const [cropping, setCropping] = useState(false);
   const [formError, setFormError] = useState(""); // モーダルの背後の通知は見えないため、内側に表示する
   const tid = themeId || themes[0]?.id || "";
   const themeParts = rawParts.filter((p) => p.theme_id === tid);
@@ -37,7 +41,18 @@ export function ItemsEditor({ onMsg }: { onMsg: (m: string) => void }) {
     setF({ id: p.id, isNew: false, themeId: p.theme_id, name: p.name, description: p.description ?? "", category: p.category, rarity: p.rarity, inPool: p.in_pool, imagePath: p.image_path, adjustment: normalizePartAdjustment(p.adjustment, p.category, p.name), layerOrder: Number.isFinite(p.layer_order) ? p.layer_order : defaultLayerOrder(p.category) });
   };
 
-  const resetPick = () => { setPicked(null); setWarn(""); setFormError(""); };
+  const resetPick = () => { setPicked(null); setWarn(""); setFormError(""); setSource(null); setCropping(false); };
+  const usePng = async (img: Rgba) => {
+    const r = normalizePart(img.width, img.height, img.data);
+    if (!r.ok || !r.cell) return setFormError(r.error ?? "画像を処理できません");
+    setFormError("");
+    setPicked({ type: "png", body: await cellToBlob(r.cell), preview: cellToDataUrl(r.cell) });
+    setWarn(r.warning ?? "");
+  };
+  const applyCrop = async (rect: Rect) => {
+    if (!source) return;
+    try { await usePng(cropRgba(source, rect)); setCropping(false); } catch { setFormError("切り取りに失敗しました"); }
+  };
   const pickFile = async (fl: File | null) => {
     resetPick(); if (!fl) return;
     try {
@@ -52,10 +67,9 @@ export function ItemsEditor({ onMsg }: { onMsg: (m: string) => void }) {
         });
         return setPicked({ type: "gif", body: fl, preview });
       }
-      const img = await fileToRgba(fl); const r = normalizePart(img.width, img.height, img.data);
-      if (!r.ok || !r.cell) return setFormError(r.error ?? "画像を処理できません");
-      setPicked({ type: "png", body: await cellToBlob(r.cell), preview: cellToDataUrl(r.cell) });
-      setWarn(r.warning ?? "");
+      const img = await fileToRgba(fl);
+      setSource({ width: img.width, height: img.height, data: img.data, url: rgbaToDataUrl(img) });
+      await usePng(img);
     } catch {
       setFormError("画像を読み込めませんでした。別の画像で試してください");
     }
@@ -154,6 +168,8 @@ export function ItemsEditor({ onMsg }: { onMsg: (m: string) => void }) {
           <label className="flex items-center gap-2"><input type="checkbox" className="size-5" checked={f.inPool} onChange={(e) => setF({ ...f, inPool: e.target.checked })} />排出対象にする</label>
           <label className="block text-xs">画像（PNG：20MBまで／GIF：2MBまで）<input type="file" accept="image/png,image/gif" className="block min-h-11 w-full" onChange={(e) => pickFile(e.target.files?.[0] ?? null)} /></label>
           {warn && <p className="text-xs text-berry">{warn}</p>}
+          {source && !cropping && <button type="button" className="btn btn-white w-full px-3 py-1 text-sm" onClick={() => setCropping(true)}>✂ 画像を切り取る</button>}
+          {source && cropping && <CropEditor url={source.url} width={source.width} height={source.height} onApply={applyCrop} onCancel={() => setCropping(false)} />}
           <PartAdjustmentEditor category={f.category} name={f.name} src={picked?.preview ?? imageUrlOf(f.imagePath)} value={f.adjustment}
             onChange={(adjustment) => setF({ ...f, adjustment })} />
           {formError && <p role="alert" className="rounded-xl bg-petal p-2 text-sm text-berry">{formError}</p>}
