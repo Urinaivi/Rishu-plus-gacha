@@ -3,6 +3,7 @@ import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useGame } from "@/lib/demo/useGame";
 import { useCatalog } from "@/lib/catalog";
+import { Tickets } from "@/components/Ticket";
 import { PITY_LIMIT, PRICE_SINGLE, PRICE_TEN, type Category } from "@/lib/gacha/engine";
 import { CATEGORY_LABEL } from "@/lib/gacha/demoData";
 import type { DrawResult } from "@/lib/demo/store";
@@ -59,7 +60,7 @@ function GachaInner() {
     setBusy(false);
     if (r.error === "network") { setError("通信に失敗しました。もう一度「引く」を押してください（二重消費はされません）"); return; } // pendingを保持＝同じrequestIdで再送
     setPending(null);
-    if (r.error) { setError(({ insufficient_coins: "コインが足りません", theme_unavailable: "このガチャは開催期間外です", no_items: "このガチャに排出パーツがありません" } as Record<string, string>)[r.error] ?? "排出対象がありません"); return; }
+    if (r.error) { setError(({ insufficient_coins: "チケットが足りません", theme_unavailable: "このガチャは開催期間外です", no_items: "このガチャに排出パーツがありません" } as Record<string, string>)[r.error] ?? "排出対象がありません"); return; }
     setResult(r.result!);
   };
 
@@ -116,11 +117,11 @@ function GachaInner() {
         </div>
         <p className="text-xs opacity-70">{PITY_LIMIT}回目はSSR以上が確定（全ガチャ共通）</p>
       </section>
-      <div className="text-right text-sm font-bold">💎 {state.coins.toLocaleString()}</div>
+      <div className="text-right text-sm font-bold"><Tickets n={state.coins} /></div>
       {error && <p role="alert" className="rounded-xl bg-petal p-2 text-center text-sm text-berry">{error}</p>}
       <div className="grid grid-cols-2 gap-3">
-        <button className="btn btn-pink" disabled={state.coins < PRICE_SINGLE || pool.length === 0} onClick={() => ask(1)}>1回<br /><small>{PRICE_SINGLE}pt</small></button>
-        <button className="btn btn-pink" disabled={state.coins < PRICE_TEN || pool.length === 0} onClick={() => ask(10)}>10連<br /><small>{PRICE_TEN}pt</small></button>
+        <button className="btn btn-pink" disabled={state.coins < PRICE_SINGLE || pool.length === 0} onClick={() => ask(1)}>1回<br /><small>{PRICE_SINGLE}チケット</small></button>
+        <button className="btn btn-pink" disabled={state.coins < PRICE_TEN || pool.length === 0} onClick={() => ask(10)}>10連<br /><small>{PRICE_TEN}チケット</small></button>
       </div>
       <section className="space-y-2">
         <h2 className="font-bold">このシリーズのパーツ（{pool.length}種）</h2>

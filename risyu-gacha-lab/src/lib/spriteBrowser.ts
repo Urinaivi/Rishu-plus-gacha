@@ -12,3 +12,10 @@ function cellCanvas(cell: Cell) {
 }
 export const cellToDataUrl = (cell: Cell) => cellCanvas(cell).toDataURL("image/png");
 export const cellToBlob = (cell: Cell) => new Promise<Blob>((res, rej) => cellCanvas(cell).toBlob((b) => (b ? res(b) : rej(new Error("PNG変換に失敗"))), "image/png"));
+
+/** 元画像（RGBA）をdata URLにする。切り取り画面の表示用。 */
+export function rgbaToDataUrl(img: { width: number; height: number; data: Uint8ClampedArray }) {
+  const c = document.createElement("canvas"); c.width = img.width; c.height = img.height;
+  c.getContext("2d")!.putImageData(new ImageData(new Uint8ClampedArray(img.data), img.width, img.height), 0, 0);
+  return c.toDataURL("image/png");
+}
