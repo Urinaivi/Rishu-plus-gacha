@@ -1,0 +1,67 @@
+-- ダブり（所持済みパーツ）を引いたら、ガチャ用ポイントに変換する。SQL Editorに全文を貼って1回実行する。
+-- 返還ポイントを変えたいときは下の数字を変えて、この関数だけ再実行する（src/lib/gacha/engine.ts の DUPLICATE_POINTS も合わせる）。
+create or replace function duplicate_points(p_rarity rarity) returns int language sql immutable as $$
+  select case p_rarity when 'N' then 10 when 'R' then 20 when 'SR' then 50 when 'SSR' then 200 when 'SECRET' then 500 end
+$$;
+revoke all on function duplicate_points(rarity) from public, anon;
+
+create or replace function draw_gacha(p_request_id uuid, p_theme text, p_count int) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare
+  uid uuid := auth.uid(); prof profiles%rowtype; prev jsonb; cost int; pity int; i int;
+  g text; rar rarity; pid text; isnew boolean; ssrk text; pulls jsonb := '[]'::jsonb; res jsonb;
+  pts int; bonus int := 0;
+begin
+  if uid is null then raise exception 'not_authenticated'; end if;
+  if p_count not in (1, 10) then raise exception 'invalid_count'; end if;
+  select * into prof from profiles where id = uid for update;
+  if not found then raise exception 'no_profile'; end if;
+  select result into prev from draw_requests where user_id = uid and request_id = p_request_id;
+  if found then return prev; end if;
+
+  perform 1 from gacha_themes where id = p_theme and published and starts_at <= now() and (ends_at is null or ends_at > now());
+  if not found then raise exception 'theme_unavailable'; end if;
+
+  cost := case when p_count = 10 then 900 else 100 end;
+  if prof.coins < cost then raise exception 'insufficient_coins'; end if;
+
+  if not exists (select 1 from gacha_parts where theme_id = p_theme and in_pool) then raise exception 'no_items'; end if;
+
+  pity := prof.pity_count;
+  for i in 1..p_count loop
+    if pity + 1 >= 100 then
+      g := 'pity';
+      if exists (select 1 from gacha_parts where theme_id = p_theme and in_pool and rarity = 'SSR') then rar := 'SSR';
+      else rar := pick_rarity(p_theme, 'guaranteed', 'SSR'); end if;
+    elsif p_count = 10 and i = 10 then
+      g := 'rplus'; rar := pick_rarity(p_theme, 'guaranteed', 'R');
+    else
+      g := 'none'; rar := pick_rarity(p_theme, 'normal', 'N');
+    end if;
+
+    pid := pick_part(p_theme, rar);
+    ssrk := case when rar = 'SSR' then (case when g = 'pity' then 'pity' else 'normal' end) end;
+    pity := case when g = 'pity' then 0 else pity + 1 end;
+    isnew := not exists (select 1 from user_items where user_id = uid and part_id = pid);
+
+    pts := case when isnew then 0 else duplicate_points(rar) end;
+    bonus := bonus + pts;
+
+    insert into user_items (user_id, part_id, count) values (uid, pid, 1)
+      on conflict (user_id, part_id) do update set count = user_items.count + 1;
+    insert into draw_history (user_id, theme_id, part_id, rarity, is_free, guarantee, ssr_kind)
+      values (uid, p_theme, pid, rar, false, g, ssrk);
+    pulls := pulls || jsonb_build_object('item_id', pid, 'rarity', rar, 'is_new', isnew, 'guarantee', g, 'points', pts);
+  end loop;
+
+  update profiles set coins = coins - cost + bonus, pity_count = pity where id = uid;
+  insert into point_ledger (user_id, delta, reason) values (uid, -cost, case when p_count = 10 then 'draw_ten' else 'draw_single' end);
+  if bonus > 0 then insert into point_ledger (user_id, delta, reason) values (uid, bonus, 'duplicate_bonus'); end if;
+  res := jsonb_build_object('request_id', p_request_id, 'theme_id', p_theme, 'count', p_count, 'free', false, 'at', now(), 'pulls', pulls);
+  insert into draw_requests (user_id, request_id, result) values (uid, p_request_id, res);
+  delete from draw_history where user_id = uid and id not in (select id from draw_history where user_id = uid order by id desc limit 100);
+  return res;
+end $$;
+
+revoke all on function draw_gacha(uuid, text, int) from public, anon;
+grant execute on function draw_gacha(uuid, text, int) to authenticated;

@@ -40,6 +40,11 @@ Supabase環境変数のない本番ビルドはデモ画面を表示せず、設
 - 既存Supabase環境では `supabase/migrations/0008_part_adjustments.sql` を適用して調整値の保存列を追加
 - レイヤー順を管理する場合は `supabase/migrations/0009_part_layer_order.sql` を適用してください。数値が小さいほど背面です
 
+- パーツ画像はPNGとGIF（2MB・1024×1024まで。アニメーションはそのまま表示）に対応。スプライトシートはPNGのみ
+- 初期アバターの設定とシューズのレイヤー変更には `supabase/migrations/0016_shoes_layer_and_default_avatar.sql` を適用してください
+
+- ダブりのポイント変換には `supabase/migrations/0017_duplicate_points.sql` を適用してください（N10／R20／SR50／SSR200／SECRET500pt）
+
 ## 演出・アルバム
 - `src/lib/fx.ts`：レアリティ別の演出設定（N〜SECRET。SSRは全画面フラッシュ、SECRETは虹・専用バナー）
 - `src/components/GachaResult.tsx`：1個ずつ開封→全結果一覧、いつでもスキップ可。`prefers-reduced-motion`では動きを抑制

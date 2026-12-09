@@ -6,6 +6,7 @@ import { supabaseConfigured } from "@/lib/supabase/client";
 import { ThemesEditor } from "@/components/admin/ThemesEditor";
 import { ItemsEditor } from "@/components/admin/ItemsEditor";
 import { SpriteImport } from "@/components/admin/SpriteImport";
+import { StarterEditor } from "@/components/admin/StarterEditor";
 
 export default function CatalogAdmin() {
   const { isAdmin } = useAuth();
@@ -19,6 +20,7 @@ export default function CatalogAdmin() {
       {msg && <p role="status" className="sticky top-2 z-10 rounded-xl bg-petal p-2 text-center text-sm shadow">{msg}</p>}
       <ThemesEditor onMsg={setMsg} />
       <ItemsEditor onMsg={setMsg} />
+      <StarterEditor onMsg={setMsg} />
       <SpriteImport onMsg={setMsg} />
     </main>
   );

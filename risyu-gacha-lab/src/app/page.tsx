@@ -13,7 +13,7 @@ import { loadPartnerEquipment } from "@/lib/supabase/remote";
 export default function Home() {
   const { state, loadError, reset, demo } = useGame();
   const { userId, signOut, isAdmin } = useAuth();
-  const { items: ITEMS, allItemById } = useCatalog();
+  const { items: ITEMS, allItemById, defaultEquipment } = useCatalog();
   const [partnerEquipment, setPartnerEquipment] = useState<Equipment | null>(null);
   const [partnerError, setPartnerError] = useState("");
   const [partnerRealtimeError, setPartnerRealtimeError] = useState("");
@@ -58,7 +58,7 @@ export default function Home() {
   const ownedKinds = ITEMS.filter((i) => state.owned[i.id]).length;
   const rate = ITEMS.length ? Math.round((ownedKinds / ITEMS.length) * 100) : 0;
   if (!partnerEquipment && !partnerError) return <Loading />;
-  const displayedPartnerEquipment = partnerEquipment ?? DEFAULT_EQUIPMENT;
+  const displayedPartnerEquipment = partnerEquipment ?? defaultEquipment;
   return (
     <main className="gacha-home space-y-5">
       <header className="gacha-home-header">

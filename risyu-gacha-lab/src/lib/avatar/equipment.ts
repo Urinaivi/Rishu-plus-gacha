@@ -19,6 +19,14 @@ export function normalizeEquipment(value: unknown): Equipment {
   return { slots, acc };
 }
 
+/** 管理者が設定した初期装備。削除済み・スターター以外・カテゴリ違いの指定は除く。 */
+export function resolveDefaultEquipment(value: unknown, starterItems: Item[]): Equipment {
+  const byId = new Map(starterItems.map((item) => [item.id, item]));
+  const slots = Object.entries(normalizeEquipment(value).slots)
+    .filter(([category, id]) => byId.get(id as string)?.category === category);
+  return { slots: Object.fromEntries(slots), acc: [] };
+}
+
 export const BASE_BODY_LAYER = 20;
 export const DEFAULT_LAYER_ORDER: Record<Category, number> = {
   back_hair: 10,
@@ -29,7 +37,7 @@ export const DEFAULT_LAYER_ORDER: Record<Category, number> = {
   onepiece: 70,
   top: 80,
   bottom: 90,
-  shoes: 100,
+  shoes: 65,
   hair_acc: 105,
   acc: 110,
 };
@@ -47,6 +55,15 @@ export function toggleItem(eq: Equipment, item: Item): { eq: Equipment; error?: 
   const slots = { ...eq.slots };
   if (slots[item.category] === item.id) delete slots[item.category]; else slots[item.category] = item.id;
   return { eq: { ...eq, slots } };
+}
+/** ガチャ画面の試着。ワンピース中にトップス/ボトムスを選んだら、隠れないようワンピースを外す。 */
+export function tryOn(eq: Equipment, item: Item): { eq: Equipment; error?: string } {
+  if ((item.category === "top" || item.category === "bottom") && eq.slots.onepiece) {
+    const slots = { ...eq.slots }; delete slots.onepiece;
+    if (slots[item.category] === item.id) return { eq: { ...eq, slots } };
+    return toggleItem({ ...eq, slots }, item);
+  }
+  return toggleItem(eq, item);
 }
 export function isEquipped(eq: Equipment, id: string) { return eq.acc.includes(id) || Object.values(eq.slots).includes(id); }
 export function equippedIds(eq: Equipment): string[] { return [...Object.values(eq.slots).filter(Boolean) as string[], ...eq.acc]; }

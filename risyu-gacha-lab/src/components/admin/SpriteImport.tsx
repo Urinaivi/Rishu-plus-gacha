@@ -7,6 +7,7 @@ import { RARITIES, type Category, type Rarity } from "@/lib/gacha/engine";
 import { splitSheet, type Cell } from "@/lib/sprite";
 import { cellToBlob, cellToDataUrl, fileToRgba } from "@/lib/spriteBrowser";
 import { field, rid } from "./common";
+import { defaultLayerOrder } from "@/lib/avatar/equipment";
 
 interface Slot { cell: Cell; url: string; on: boolean; name: string; category: Category; rarity: Rarity }
 
@@ -37,7 +38,7 @@ export function SpriteImport({ onMsg }: { onMsg: (m: string) => void }) {
       const id = `${tid}-${rid()}`, path = `items/${id}-${Date.now()}.png`;
       const up = await sb().storage.from("parts").upload(path, await cellToBlob(s.cell), { contentType: "image/png" });
       if (up.error) { onMsg(`${ok}件登録後に失敗：${up.error.message}`); break; }
-      const { error } = await sb().from("gacha_parts").insert({ id, theme_id: tid, name: s.name, category: s.category, rarity: s.rarity, image_path: path, in_pool: true });
+      const { error } = await sb().from("gacha_parts").insert({ id, theme_id: tid, name: s.name, category: s.category, rarity: s.rarity, image_path: path, in_pool: true, layer_order: defaultLayerOrder(s.category) });
       if (error) { onMsg(`${ok}件登録後に失敗：${error.message}`); break; }
       ok++;
     }

@@ -11,7 +11,7 @@ export const THEMES: Theme[] = [
 
 export const CATEGORY_LABEL: Record<Category, string> = {
   back_hair: "後ろ髪", front_hair: "前髪", eyes: "目", mouth: "口", cheek: "頬", top: "トップス",
-  bottom: "ボトムス", onepiece: "ワンピース", shoes: "靴・靴下", hair_acc: "ヘアアクセ", acc: "アクセ",
+  bottom: "ボトムス", onepiece: "ワンピース", shoes: "シューズ", hair_acc: "ヘアアクセ", acc: "アクセ",
 };
 export const RARITY_LABEL: Record<Rarity, string> = { N: "N", R: "R", SR: "SR", SSR: "SSR", SECRET: "SECRET" };
 
