@@ -39,6 +39,6 @@ export async function drawRemote(a: { requestId: string; themeId: string; count:
     const code = ["insufficient_coins", "theme_unavailable", "no_items"].find((c) => error.message.includes(c));
     return { error: code ?? "network" };
   }
-  const d = data as { theme_id: string; count: 1 | 10; free: boolean; at: string; pulls: { item_id: string; rarity: Rarity; is_new: boolean; guarantee: Guarantee }[] };
-  return { result: { requestId: a.requestId, themeId: d.theme_id, count: d.count, free: d.free, at: d.at, pulls: d.pulls.map((x) => ({ itemId: x.item_id, rarity: x.rarity, isNew: x.is_new, guarantee: x.guarantee })) } };
+  const d = data as { theme_id: string; count: 1 | 10; free: boolean; at: string; pulls: { item_id: string; rarity: Rarity; is_new: boolean; guarantee: Guarantee; points?: number }[] };
+  return { result: { requestId: a.requestId, themeId: d.theme_id, count: d.count, free: d.free, at: d.at, pulls: d.pulls.map((x) => ({ itemId: x.item_id, rarity: x.rarity, isNew: x.is_new, guarantee: x.guarantee, points: x.points })) } };
 }

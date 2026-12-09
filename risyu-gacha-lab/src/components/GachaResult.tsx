@@ -22,6 +22,7 @@ export function GachaResult({ result, onAgain }: { result: DrawResult; onAgain: 
     return () => clearTimeout(t);
   }, [shown]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const bonus = pulls.reduce((sum, p) => sum + (p.points ?? 0), 0);
   const theme = themes.find((t) => t.id === result.themeId);
   const get = (id: string) => itemById.get(id) ?? items[0];
 
@@ -41,13 +42,14 @@ export function GachaResult({ result, onAgain }: { result: DrawResult; onAgain: 
         <div className={`grid gap-2 ${pulls.length === 1 ? "mx-auto w-44 grid-cols-1" : "grid-cols-5"}`}>
           {pulls.map((p, i) => (
             <div key={i} className={`r-${p.rarity} rounded-2xl ${p.rarity === "SSR" || p.rarity === "SECRET" ? "glow-" + p.rarity : ""}`}>
-              <ItemTile item={get(p.itemId)} badge={p.isNew ? "NEW" : undefined} />
+              <ItemTile item={get(p.itemId)} badge={p.isNew ? "NEW" : p.points ? `+${p.points}pt` : undefined} />
             </div>
           ))}
         </div>
+        {bonus > 0 && <p className="card p-2 text-sm font-bold text-berry">ダブりを 💎{bonus.toLocaleString()}pt に変換しました</p>}
         {saveMsg && <p role="status" className="text-sm text-berry">{saveMsg}</p>}
         <div className="grid grid-cols-2 gap-3">
-          {pulls[0] && <Link href={`/dress?try=${encodeURIComponent(pulls[0].itemId)}`} className="btn btn-pink text-center">試着する</Link>}
+          {pulls[0] && <Link href={`/dress?try=${encodeURIComponent(pulls[0].itemId)}`} className="btn btn-pink text-center">着換えへ</Link>}
           <button className="btn btn-pink" onClick={onAgain}>もう一度引く</button>
           <button className="btn btn-white" onClick={save}>📷 アルバムに保存</button>
           <Link href="/album" className="btn btn-white text-center">アルバムを見る</Link>
@@ -71,7 +73,7 @@ export function GachaResult({ result, onAgain }: { result: DrawResult; onAgain: 
             {fx.flash && <div className="flash" />}
             {fx.banner && <div className="banner">{fx.banner}</div>}
             {Array.from({ length: fx.particles }, (_, i) => { const p = particle(i, fx.particles); return <span key={i} className="pt" style={{ ["--dx" as string]: `${p.dx}px`, ["--dy" as string]: `${p.dy}px`, ["--d" as string]: `${p.delay}s` }}>{fx.emojis[i % fx.emojis.length]}</span>; })}
-            <div className={`w-44 glow-${cur.rarity} reveal rounded-2xl`}><ItemTile item={item} badge={cur.isNew ? "NEW" : "重複"} /></div>
+            <div className={`w-44 glow-${cur.rarity} reveal rounded-2xl`}><ItemTile item={item} badge={cur.isNew ? "NEW" : cur.points ? `+${cur.points}pt` : "重複"} /></div>
             <p className="mt-3 text-xs">タップで次へ</p>
           </div>
         )}

@@ -1,5 +1,5 @@
 "use client";
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/Avatar";
 import { defaultPartAdjustment } from "@/lib/avatar/adjustment";
 import type { Category, PartAdjustment } from "@/lib/gacha/engine";
@@ -23,6 +23,13 @@ export function PartAdjustmentEditor({ category, name, src, value, onChange }: {
   category: Category; name: string; src?: string; value: PartAdjustment; onChange: (value: PartAdjustment) => void;
 }) {
   const drag = useRef<{ pointerId: number; x: number; y: number; offsetX: number; offsetY: number } | null>(null);
+  const [scale, setScale] = useState(2); // スマホでは2倍にして、2つのプレビューを画面内に収める
+  useEffect(() => {
+    const wide = window.matchMedia("(min-width: 480px)");
+    const apply = () => setScale(wide.matches ? 3 : 2);
+    apply(); wide.addEventListener("change", apply);
+    return () => wide.removeEventListener("change", apply);
+  }, []);
   const update = (key: keyof PartAdjustment, next: number) => onChange({ ...value, [key]: next });
   const reset = () => onChange(defaultPartAdjustment(category, name));
   const uniformScale = Number(Math.sqrt(value.scaleX * value.scaleY).toFixed(2));
@@ -36,8 +43,8 @@ export function PartAdjustmentEditor({ category, name, src, value, onChange }: {
     if (!start || start.pointerId !== e.pointerId) return;
     onChange({
       ...value,
-      offsetX: Math.max(-96, Math.min(96, Math.round(start.offsetX + (e.clientX - start.x) / 3))),
-      offsetY: Math.max(-96, Math.min(96, Math.round(start.offsetY + (e.clientY - start.y) / 3))),
+      offsetX: Math.max(-96, Math.min(96, Math.round(start.offsetX + (e.clientX - start.x) / scale))),
+      offsetY: Math.max(-96, Math.min(96, Math.round(start.offsetY + (e.clientY - start.y) / scale))),
     });
   };
   const stopDrag = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -51,19 +58,19 @@ export function PartAdjustmentEditor({ category, name, src, value, onChange }: {
         <button type="button" className="btn btn-white px-3 py-1 text-xs" onClick={reset}>調整値を初期化</button>
       </div>
       {src ? (
-        <div className="grid grid-cols-2 gap-2 text-center text-xs">
+        <div className="flex flex-wrap justify-center gap-2 text-center text-xs">
           <div className="space-y-1">
             <p>初期状態</p>
-            <div className="mx-auto w-fit rounded-lg bg-petal p-2"><Avatar scale={3} layers={["/avatar/base_body.png", src]} /></div>
+            <div className="mx-auto w-fit rounded-lg bg-petal p-1"><Avatar scale={scale} layers={["/avatar/base_body.png", src]} /></div>
           </div>
           <div className="space-y-1">
             <p>調整後（ドラッグで移動）</p>
-            <div className="mx-auto w-fit touch-none select-none rounded-lg bg-petal p-2"
+            <div className="mx-auto w-fit touch-none select-none rounded-lg bg-petal p-1"
               onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={stopDrag} onPointerCancel={stopDrag}>
               <div className="relative">
-                <Avatar scale={3} layers={["/avatar/base_body.png", src]} adjustments={{ [src]: value }} />
+                <Avatar scale={scale} layers={["/avatar/base_body.png", src]} adjustments={{ [src]: value }} />
                 <span aria-hidden="true" className="pointer-events-none absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-sky-600 shadow"
-                  style={{ left: value.anchorX * 3, top: value.anchorY * 3 }} />
+                  style={{ left: value.anchorX * scale, top: value.anchorY * scale }} />
               </div>
             </div>
           </div>

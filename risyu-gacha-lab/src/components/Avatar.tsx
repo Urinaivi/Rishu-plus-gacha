@@ -2,6 +2,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { transformPartPixels, PART_HEIGHT, PART_WIDTH } from "@/lib/avatar/adjustment";
+import { isGifSrc } from "@/lib/image";
 import type { PartAdjustment } from "@/lib/gacha/engine";
 
 function AdjustedLayer({ src, adjustment, width, height }: { src: string; adjustment: PartAdjustment; width: number; height: number }) {
@@ -68,6 +69,20 @@ function AdjustedLayer({ src, adjustment, width, height }: { src: string; adjust
   return <canvas ref={canvasRef} aria-hidden="true" className="pixel-img absolute inset-0" style={{ width, height }} />;
 }
 
+// GIFはcanvasに描くとアニメが止まるため、transformPartPixelsと同じ変換をCSSで行う。
+function GifLayer({ src, adjustment, width, height }: { src: string; adjustment?: PartAdjustment; width: number; height: number }) {
+  const unit = width / PART_WIDTH;
+  const style = adjustment ? {
+    transformOrigin: `${adjustment.anchorX * unit}px ${adjustment.anchorY * unit}px`,
+    transform: `translate(${adjustment.offsetX * unit}px, ${adjustment.offsetY * unit}px) scale(${adjustment.scaleX}, ${adjustment.scaleY})`,
+  } : undefined;
+  return (
+    <span className="absolute inset-0 block overflow-hidden" style={{ width, height }}>
+      <img src={src} alt="" className="pixel-img absolute inset-0 object-contain" style={{ width, height, ...style }} />
+    </span>
+  );
+}
+
 export function Avatar({ layers, adjustments, scale = 3 }: { layers?: string[]; adjustments?: Record<string, PartAdjustment | undefined>; scale?: number }) {
   const w = 64 * scale, h = 96 * scale;
   const srcs = layers ?? ["/avatar/base_body.png"];
@@ -75,6 +90,7 @@ export function Avatar({ layers, adjustments, scale = 3 }: { layers?: string[]; 
     <div className="relative" style={{ width: w, height: h }}>
       {srcs.map((src, i) => {
         const adjustment = src === "/avatar/base_body.png" ? undefined : adjustments?.[src];
+        if (isGifSrc(src)) return <GifLayer key={src + i} src={src} adjustment={adjustment} width={w} height={h} />;
         if (adjustment && (adjustment.scaleX !== 1 || adjustment.scaleY !== 1 || adjustment.offsetX !== 0 || adjustment.offsetY !== 0)) {
           return <AdjustedLayer key={src + i} src={src} adjustment={adjustment} width={w} height={h} />;
         }

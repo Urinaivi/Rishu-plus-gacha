@@ -1,16 +1,16 @@
 "use client";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useGame } from "@/lib/demo/useGame";
 import { useCatalog } from "@/lib/catalog";
-import { PRICE_SINGLE, PRICE_TEN } from "@/lib/gacha/engine";
+import { PITY_LIMIT, PRICE_SINGLE, PRICE_TEN, type Category } from "@/lib/gacha/engine";
+import { CATEGORY_LABEL } from "@/lib/gacha/demoData";
 import type { DrawResult } from "@/lib/demo/store";
 import { ItemTile } from "@/components/ItemTile";
 import { GachaResult } from "@/components/GachaResult";
 import { Loading } from "@/components/Loading";
 import { Avatar } from "@/components/Avatar";
-import { layerAdjustments, layerUrls } from "@/lib/avatar/equipment";
+import { isEquipped, layerAdjustments, layerUrls, tryOn, type Equipment } from "@/lib/avatar/equipment";
 
 type Pending = { requestId: string; count: 1 | 10 };
 
@@ -38,10 +38,18 @@ function GachaInner() {
   const [result, setResult] = useState<DrawResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [trial, setTrial] = useState<Equipment | null>(null); // お試し中の装備（保存しない）
+  const [trialCat, setTrialCat] = useState<Category | "all">("all");
+  const [trialMsg, setTrialMsg] = useState("");
   const inTab = active.filter((t) => t.kind === tab);
   const theme = inTab.find((t) => t.id === themeId) ?? inTab[0];
   const pool = useMemo(() => items.filter((i) => i.themeId === theme?.id), [items, theme]);
+  useEffect(() => { setTrial(null); setTrialCat("all"); setTrialMsg(""); }, [theme?.id]);
   if (!state || loading) return <Loading />;
+  const worn = trial ?? state.equipment;
+  const get = (id: string) => allItemById.get(id);
+  const categories = (Object.keys(CATEGORY_LABEL) as Category[]).filter((c) => pool.some((i) => i.category === c));
+  const shown = pool.filter((i) => trialCat === "all" || i.category === trialCat);
 
   const ask = (count: 1 | 10) => { setError(""); setPending({ requestId: crypto.randomUUID(), count }); };
   const confirmDraw = async () => {
@@ -86,11 +94,27 @@ function GachaInner() {
       <button className="text-sm underline" onClick={() => { setThemeId(null); setError(""); }}>← ガチャを選び直す</button>
       {!theme && <p className="card p-4 text-center text-sm">開催中のガチャはありません</p>}
       {theme && <>
-      <section className="card p-4 text-center" style={{ background: theme.color }}>
-        {theme.imageUrl ? <img src={theme.imageUrl} alt={theme.name} className="mx-auto max-h-44 rounded-2xl object-cover" /> : <div className="text-6xl">{theme.emoji}</div>}
-        <h1 className="text-xl font-bold">{theme.name}</h1>
-        <p className="text-sm">{theme.description}</p>
-        <p className="text-xs">{theme.endsAt ? `〜${new Date(theme.endsAt).toLocaleDateString("ja-JP")}　` : ""}{remaining(theme.endsAt)}</p>
+      <section className="card overflow-hidden text-center" style={{ background: theme.color }}>
+        {theme.imageUrl && <img src={theme.imageUrl} alt="" className="h-24 w-full object-cover" />}
+        <div className="p-2">
+          <h1 className="text-lg font-bold">{theme.imageUrl ? "" : `${theme.emoji} `}{theme.name}</h1>
+          <p className="text-xs">{theme.description}</p>
+          <p className="text-xs">{theme.endsAt ? `〜${new Date(theme.endsAt).toLocaleDateString("ja-JP")}　` : ""}{remaining(theme.endsAt)}</p>
+        </div>
+      </section>
+      <section aria-label="お試し着せ替え" className="card sticky top-2 z-20 flex justify-center p-2" style={{ background: "linear-gradient(#FFF8FA,#FFE3EC)" }}>
+        <span className="absolute left-3 top-2 text-xs font-bold text-berry">お試し着せ替え</span>
+        <Avatar scale={2} layers={layerUrls(worn, get)} adjustments={layerAdjustments(worn, get)} />
+        <button className="btn btn-white absolute bottom-2 right-2 min-h-10 px-3 py-1 text-xs" disabled={!trial} onClick={() => { setTrial(null); setTrialMsg(""); }}>元に戻す</button>
+      </section>
+      <section className="card space-y-1 p-3">
+        <div className="flex items-center justify-between text-sm font-bold">
+          <span>天井まであと{PITY_LIMIT - state.pity}回</span><span className="text-xs">{state.pity} / {PITY_LIMIT}</span>
+        </div>
+        <div role="progressbar" aria-label="天井ゲージ" aria-valuemin={0} aria-valuemax={PITY_LIMIT} aria-valuenow={state.pity} className="h-3 overflow-hidden rounded-full bg-petal">
+          <div className="h-full rounded-full bg-berry" style={{ width: `${(state.pity / PITY_LIMIT) * 100}%` }} />
+        </div>
+        <p className="text-xs opacity-70">{PITY_LIMIT}回目はSSR以上が確定（全ガチャ共通）</p>
       </section>
       <div className="text-right text-sm font-bold">💎 {state.coins.toLocaleString()}</div>
       {error && <p role="alert" className="rounded-xl bg-petal p-2 text-center text-sm text-berry">{error}</p>}
@@ -98,25 +122,23 @@ function GachaInner() {
         <button className="btn btn-pink" disabled={state.coins < PRICE_SINGLE || pool.length === 0} onClick={() => ask(1)}>1回<br /><small>{PRICE_SINGLE}pt</small></button>
         <button className="btn btn-pink" disabled={state.coins < PRICE_TEN || pool.length === 0} onClick={() => ask(10)}>10連<br /><small>{PRICE_TEN}pt</small></button>
       </div>
-      <section className="card flex items-center gap-3 p-3">
-        <div className="overflow-hidden" style={{ width: 96, height: 144 }}>
-          <Avatar
-            scale={1.5}
-            layers={layerUrls(state.equipment, (id) => allItemById.get(id))}
-            adjustments={layerAdjustments(state.equipment, (id) => allItemById.get(id))}
-          />
+      <section className="space-y-2">
+        <h2 className="font-bold">このシリーズのパーツ（{pool.length}種）</h2>
+        <p className="text-xs opacity-70">タップすると上のアバターで試せます（保存はされません）。</p>
+        <div className="flex gap-1 overflow-x-auto pb-1">
+          {(["all", ...categories] as const).map((c) => (
+            <button key={c} onClick={() => setTrialCat(c)} className={`btn shrink-0 px-3 py-2 text-sm ${c === trialCat ? "btn-pink" : "btn-white"}`}>{c === "all" ? "すべて" : CATEGORY_LABEL[c]}</button>
+          ))}
         </div>
-        <div className="min-w-0 flex-1">
-          <p className="font-bold">お試しで着せ替え</p>
-          <p className="mt-1 text-xs opacity-70">排出されたパーツを着せ替え画面で試せます。</p>
-          <Link href={pool[0] ? `/dress?try=${encodeURIComponent(pool[0].id)}` : "/dress"} className="btn btn-white mt-2 inline-block px-3 py-2 text-sm">
-            いま試着する
-          </Link>
+        {trialMsg && <p role="status" className="text-center text-sm text-berry">{trialMsg}</p>}
+        <div className="grid grid-cols-4 gap-2">
+          {shown.map((i) => (
+            <button key={i.id} aria-pressed={isEquipped(worn, i.id)} className={`rounded-2xl ${isEquipped(worn, i.id) ? "ring-4 ring-berry" : ""}`}
+              onClick={() => { const r = tryOn(worn, i); setTrial(r.eq); setTrialMsg(r.error ?? ""); }}>
+              <ItemTile item={i} badge={state.owned[i.id] ? "所持" : undefined} />
+            </button>
+          ))}
         </div>
-      </section>
-      <section>
-        <h2 className="mb-2 font-bold">排出対象（{pool.length}種）</h2>
-        <div className="grid grid-cols-4 gap-2">{pool.map((i) => <ItemTile key={i.id} item={i} />)}</div>
       </section>
       </>}
       {pending && (

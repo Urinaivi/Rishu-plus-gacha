@@ -53,11 +53,11 @@ body { background: radial-gradient(circle at 20% 0%, #FFE3EC 0, transparent 45%)
 .avatar-stage::before { content:""; position:absolute; left:-30%; bottom:-82px; width:160%; height:170px; border-radius:50%; background:rgba(255,255,255,.88); }
 .avatar-stage::after { content:""; position:absolute; left:50%; bottom:32px; width:132px; height:16px; transform:translateX(-50%); border-radius:50%; background:rgba(194,82,127,.10); }
 .avatar-motion { position:absolute; z-index:2; bottom:48px; transform-origin:50% 100%; }
-.avatar-motion-self { left:32%; transform:translateX(-50%); }
-.avatar-motion-partner { left:68%; transform:translateX(-50%) scaleX(-1); }
+.avatar-motion-self { left:68%; transform:translateX(-50%); }
+.avatar-motion-partner { left:32%; transform:translateX(-50%) scaleX(-1); }
 .avatar-shadow { position:absolute; z-index:1; bottom:43px; height:13px; width:126px; border-radius:50%; background:rgba(90,48,80,.10); }
-.avatar-shadow-self { left:32%; transform:translateX(-50%); }
-.avatar-shadow-partner { left:68%; transform:translateX(-50%); }
+.avatar-shadow-self { left:68%; transform:translateX(-50%); }
+.avatar-shadow-partner { left:32%; transform:translateX(-50%); }
 .stage-sparkle { position:absolute; z-index:1; color:#D9A7E8; }
 .stage-sparkle-a { left:20%; top:40px; font-size:22px; }
 .stage-sparkle-b { right:24%; top:85px; color:#9AD6F0; font-size:18px; }

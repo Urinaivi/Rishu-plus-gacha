@@ -34,7 +34,7 @@ export async function renderResultImage(result: DrawResult, themeName: string, e
     g.fillStyle = "#fff"; rr(g, x, y, cw, ch, 18); g.fill();
     g.lineWidth = 4; g.strokeStyle = RC[p.rarity]; rr(g, x, y, cw, ch, 18); g.stroke();
     const im = imgs[i];
-    if (im) { g.imageSmoothingEnabled = false; g.drawImage(im, x + (cw - 64 * sc) / 2, y + 8, 64 * sc, 96 * sc); }
+    if (im) { g.imageSmoothingEnabled = false; const fit = Math.min(64 * sc / im.width, 96 * sc / im.height), dw = im.width * fit, dh = im.height * fit; g.drawImage(im, x + (cw - dw) / 2, y + 8 + (96 * sc - dh) / 2, dw, dh); }
     else { g.font = `${40 * sc}px ${font}`; g.fillText(emoji, x + cw / 2, y + 8 + 66 * sc); }
     g.fillStyle = RC[p.rarity]; rr(g, x + 8, y + 8, p.rarity === "SECRET" ? 64 : 44, 22, 11); g.fill();
     g.fillStyle = "#fff"; g.font = `bold 14px ${font}`; g.fillText(p.rarity === "SECRET" ? "SECRET" : p.rarity, x + 8 + (p.rarity === "SECRET" ? 32 : 22), y + 24);

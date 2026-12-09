@@ -1,12 +1,13 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { sb } from "@/lib/supabase/client";
 import { imageUrlOf, useCatalog, type RawPart } from "@/lib/catalog";
 import { CATEGORY_LABEL } from "@/lib/gacha/demoData";
 import { RARITIES, type Category, type Rarity } from "@/lib/gacha/engine";
 import { defaultPartAdjustment, normalizePartAdjustment } from "@/lib/avatar/adjustment";
 import { normalizePart } from "@/lib/sprite";
-import { cellToBlob, fileToRgba } from "@/lib/spriteBrowser";
+import { cellToBlob, cellToDataUrl, fileToRgba } from "@/lib/spriteBrowser";
+import { checkPartFile } from "@/lib/image";
 import { field, rid } from "./common";
 import { PartAdjustmentEditor } from "./PartAdjustmentEditor";
 import { defaultLayerOrder } from "@/lib/avatar/equipment";
@@ -14,51 +15,60 @@ import { AdminModal } from "./AdminModal";
 
 type Form = { id: string; isNew: boolean; themeId: string; name: string; description: string; category: Category; rarity: Rarity; inPool: boolean; imagePath: string | null; adjustment: NonNullable<RawPart["adjustment"]>; layerOrder: number };
 
+type Picked = { type: "png" | "gif"; body: Blob; preview: string };
+
 export function ItemsEditor({ onMsg }: { onMsg: (m: string) => void }) {
   const { themes, rawParts, reload } = useCatalog();
   const [themeId, setThemeId] = useState("");
   const [f, setF] = useState<Form | null>(null);
-  const [file, setFile] = useState<File | null>(null);
+  const [picked, setPicked] = useState<Picked | null>(null);
   const [warn, setWarn] = useState("");
-  const [previewUrl, setPreviewUrl] = useState<string>();
+  const [formError, setFormError] = useState(""); // モーダルの背後の通知は見えないため、内側に表示する
   const tid = themeId || themes[0]?.id || "";
   const list = rawParts.filter((p) => p.theme_id === tid);
 
-  useEffect(() => {
-    if (!file) { setPreviewUrl(undefined); return; }
-    const url = URL.createObjectURL(file);
-    setPreviewUrl(url);
-    return () => URL.revokeObjectURL(url);
-  }, [file]);
-
   const blank = (): Form => ({ id: `${tid}-${rid()}`, isNew: true, themeId: tid, name: "", description: "", category: "top", rarity: "N", inPool: true, imagePath: null, adjustment: defaultPartAdjustment("top"), layerOrder: defaultLayerOrder("top") });
   const edit = (p: RawPart) => {
-    setFile(null); setWarn("");
+    resetPick();
     setF({ id: p.id, isNew: false, themeId: p.theme_id, name: p.name, description: p.description ?? "", category: p.category, rarity: p.rarity, inPool: p.in_pool, imagePath: p.image_path, adjustment: normalizePartAdjustment(p.adjustment, p.category, p.name), layerOrder: Number.isFinite(p.layer_order) ? p.layer_order : defaultLayerOrder(p.category) });
   };
 
+  const resetPick = () => { setPicked(null); setWarn(""); setFormError(""); };
   const pickFile = async (fl: File | null) => {
-    setFile(null); setWarn(""); if (!fl) return;
-    if (fl.type !== "image/png") return onMsg("PNG画像を選択してください");
-    if (fl.size > 20 * 1024 * 1024) return onMsg("画像が大きすぎます（20MBまで）");
-    const img = await fileToRgba(fl); const r = normalizePart(img.width, img.height, img.data);
-    if (!r.ok) return onMsg(r.error!);
-    setFile(fl); setWarn(r.warning ?? "");
+    resetPick(); if (!fl) return;
+    try {
+      const info = checkPartFile(new Uint8Array(await fl.slice(0, 16).arrayBuffer()), fl.size);
+      if (!info.ok) return setFormError(info.error);
+      if (info.type === "gif") {
+        // アニメを残すため、GIFは変換せずそのまま保存する
+        const preview = await new Promise<string>((res, rej) => {
+          const reader = new FileReader();
+          reader.onload = () => res(reader.result as string); reader.onerror = () => rej(reader.error);
+          reader.readAsDataURL(new Blob([fl], { type: "image/gif" }));
+        });
+        return setPicked({ type: "gif", body: fl, preview });
+      }
+      const img = await fileToRgba(fl); const r = normalizePart(img.width, img.height, img.data);
+      if (!r.ok || !r.cell) return setFormError(r.error ?? "画像を処理できません");
+      setPicked({ type: "png", body: await cellToBlob(r.cell), preview: cellToDataUrl(r.cell) });
+      setWarn(r.warning ?? "");
+    } catch {
+      setFormError("画像を読み込めませんでした。別の画像で試してください");
+    }
   };
   const save = async () => {
-    if (!f || !f.name.trim()) return onMsg("アイテム名を入力してください");
+    if (!f || !f.name.trim()) return setFormError("アイテム名を入力してください");
+    setFormError("");
     let path = f.imagePath;
-    if (file) {
-      const img = await fileToRgba(file); const r = normalizePart(img.width, img.height, img.data);
-      if (!r.ok || !r.cell) return onMsg(r.error ?? "画像を処理できません");
-      path = `items/${f.id}-${Date.now()}.png`;
-      const up = await sb().storage.from("parts").upload(path, await cellToBlob(r.cell), { contentType: "image/png" });
-      if (up.error) return onMsg(`画像のアップロードに失敗：${up.error.message}`);
+    if (picked) {
+      path = `items/${f.id}-${Date.now()}.${picked.type}`;
+      const up = await sb().storage.from("parts").upload(path, picked.body, { contentType: `image/${picked.type}` });
+      if (up.error) return setFormError(`画像のアップロードに失敗：${up.error.message}`);
     }
     const row = { id: f.id, theme_id: f.themeId, name: f.name.trim(), description: f.description, category: f.category, rarity: f.rarity, in_pool: f.inPool, image_path: path, adjustment: f.adjustment, layer_order: f.layerOrder };
     const { error } = f.isNew ? await sb().from("gacha_parts").insert(row) : await sb().from("gacha_parts").update(row).eq("id", f.id);
-    if (error) return onMsg(`保存に失敗：${error.message}`);
-    onMsg("アイテムを保存しました"); setF(null); setFile(null); reload();
+    if (error) return setFormError(`保存に失敗：${error.message}`);
+    onMsg("アイテムを保存しました"); setF(null); resetPick(); reload();
   };
   const del = async (id: string) => {
     if (!confirm("このアイテムを削除しますか？所持・履歴・装備・コーデからも没収されます。")) return;
@@ -81,7 +91,7 @@ export function ItemsEditor({ onMsg }: { onMsg: (m: string) => void }) {
           {themes.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
           <option value="starter">スターター（初期パーツ）</option>
         </select>
-        <button className="btn btn-white px-3 py-1 text-sm" disabled={!tid} onClick={() => { setFile(null); setWarn(""); setF(blank()); }}>＋ 追加</button>
+        <button className="btn btn-white px-3 py-1 text-sm" disabled={!tid} onClick={() => { resetPick(); setF(blank()); }}>＋ 追加</button>
       </div>
       {!list.length && <p className="card p-3 text-center text-sm">このテーマにアイテムはありません</p>}
       {list.map((p) => (
@@ -93,7 +103,7 @@ export function ItemsEditor({ onMsg }: { onMsg: (m: string) => void }) {
         </div>
       ))}
       {f && (
-        <AdminModal title={f.isNew ? "アイテムを追加" : "アイテムを編集"} onClose={() => { setF(null); setFile(null); setWarn(""); }}>
+        <AdminModal title={f.isNew ? "アイテムを追加" : "アイテムを編集"} onClose={() => { setF(null); resetPick(); }}>
           <input className={field} placeholder="アイテム名" value={f.name} onChange={(e) => {
             const name = e.target.value;
             const oldAnchor = defaultPartAdjustment(f.category, f.name);
@@ -123,13 +133,14 @@ export function ItemsEditor({ onMsg }: { onMsg: (m: string) => void }) {
               <input type="number" className={`${field} w-full px-2 text-right`} min={0} max={200} step={1} value={f.layerOrder}
                 onChange={(e) => setF({ ...f, layerOrder: Math.max(0, Math.min(200, e.target.valueAsNumber || 0)) })} />
             </div>
-            <span className="opacity-70">既定：後ろ髪10／ボディ20／頬30／口40／目50／前髪60／ワンピース70／トップス80／パンツ90／靴100／ヘアアクセ105／アクセ110</span>
+            <span className="opacity-70">既定：後ろ髪10／ボディ20／頬30／口40／目50／前髪60／シューズ65／ワンピース70／トップス80／ボトムス90／ヘアアクセ105／アクセ110</span>
           </label>
           <label className="flex items-center gap-2"><input type="checkbox" className="size-5" checked={f.inPool} onChange={(e) => setF({ ...f, inPool: e.target.checked })} />排出対象にする</label>
-          <label className="block text-xs">画像（PNG・最大4096×4096・20MBまで）<input type="file" accept="image/png" className="block min-h-11 w-full" onChange={(e) => pickFile(e.target.files?.[0] ?? null)} /></label>
+          <label className="block text-xs">画像（PNG：20MBまで／GIF：2MBまで）<input type="file" accept="image/png,image/gif" className="block min-h-11 w-full" onChange={(e) => pickFile(e.target.files?.[0] ?? null)} /></label>
           {warn && <p className="text-xs text-berry">{warn}</p>}
-          <PartAdjustmentEditor category={f.category} name={f.name} src={previewUrl ?? imageUrlOf(f.imagePath)} value={f.adjustment}
+          <PartAdjustmentEditor category={f.category} name={f.name} src={picked?.preview ?? imageUrlOf(f.imagePath)} value={f.adjustment}
             onChange={(adjustment) => setF({ ...f, adjustment })} />
+          {formError && <p role="alert" className="rounded-xl bg-petal p-2 text-sm text-berry">{formError}</p>}
           <button className="btn btn-pink w-full" onClick={save}>保存</button>
         </AdminModal>
       )}

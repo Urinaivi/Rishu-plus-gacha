@@ -1,10 +1,10 @@
 // デモモード：ブラウザのlocalStorageに保存。端末間では共有されない（Supabase接続後に本番化）。
-import { drawMany, DEFAULT_RATES, PRICE_SINGLE, PRICE_TEN, secureRng, type Guarantee, type Rarity } from "../gacha/engine";
+import { drawMany, DEFAULT_RATES, DUPLICATE_POINTS, PRICE_SINGLE, PRICE_TEN, secureRng, type Guarantee, type Rarity } from "../gacha/engine";
 import { ITEMS } from "../gacha/demoData";
 import { DEFAULT_EQUIPMENT, normalizeEquipment, type Equipment } from "../avatar/equipment";
 
 export interface HistoryEntry { id: string; at: string; themeId: string; itemId: string; rarity: Rarity; free: boolean; guarantee: Guarantee }
-export interface PullResult { itemId: string; rarity: Rarity; isNew: boolean; guarantee: Guarantee }
+export interface PullResult { itemId: string; rarity: Rarity; isNew: boolean; guarantee: Guarantee; points?: number }
 export interface DrawResult { requestId: string; themeId: string; count: 1 | 10; free: boolean; at: string; pulls: PullResult[] }
 export interface GameState {
   nickname: string; coins: number; pity: number;
@@ -54,7 +54,9 @@ export function executeDraw(
   const results: PullResult[] = pulls.map((p) => {
     const isNew = !owned[p.item.id];
     owned[p.item.id] = (owned[p.item.id] ?? 0) + 1;
-    return { itemId: p.item.id, rarity: p.item.rarity, isNew, guarantee: p.guarantee };
+    const points = isNew ? 0 : DUPLICATE_POINTS[p.item.rarity];
+    coins += points; // ダブりはガチャ用ポイントに変換
+    return { itemId: p.item.id, rarity: p.item.rarity, isNew, guarantee: p.guarantee, points };
   });
   const entries: HistoryEntry[] = results.map((r, i) => ({
     id: `${a.requestId}-${i}`, at, themeId: a.themeId, itemId: r.itemId, rarity: r.rarity, free: false, guarantee: r.guarantee,

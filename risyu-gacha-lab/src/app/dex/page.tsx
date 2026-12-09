@@ -45,12 +45,12 @@ export default function Dex() {
       {!list.length && <p className="card p-4 text-center text-sm">条件に合うアイテムがありません</p>}
       <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
         {list.map((i) => (
-          <Link key={i.id} href={`/dress?try=${i.id}`} aria-label={`${owned[i.id] ? i.name : "未入手"}を試着`}>
+          <Link key={i.id} href={owned[i.id] ? `/dress?try=${i.id}` : `/gacha?theme=${i.themeId}`} aria-label={owned[i.id] ? `${i.name}に着換える` : "未入手のアイテムのガチャを見る"}>
             {owned[i.id]
               ? <ItemTile item={i} badge={owned[i.id] > 1 ? `×${owned[i.id]}` : undefined} />
               : <div className="tile relative flex aspect-square items-center justify-center text-center" style={{ ["--c" as string]: "#D9D2DD" }}>
                   <img src={i.imageUrl} alt="" className="pixel-img h-3/5" style={{ filter: "brightness(0) opacity(.18)" }} />
-                  <span className="absolute bottom-1 text-[10px] opacity-60">未入手・タップで試着</span>
+                  <span className="absolute bottom-1 text-[10px] opacity-60">未入手・ガチャへ</span>
                 </div>}
           </Link>
         ))}
