@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { ITEMS as DEMO_ITEMS, STARTER_ITEMS as DEMO_STARTER, THEMES as DEMO_THEMES, type Theme } from "./gacha/demoData";
 import type { Category, Item, Rarity } from "./gacha/engine";
+import { sortByRarity } from "./composition";
 import { normalizePartAdjustment } from "./avatar/adjustment";
 import { DEFAULT_EQUIPMENT, resolveDefaultEquipment, type Equipment } from "./avatar/equipment";
 import { sb, supabaseConfigured } from "./supabase/client";
@@ -48,7 +49,7 @@ export function CatalogProvider({ children }: { children: React.ReactNode }) {
         id: r.id, name: r.name, kind: r.kind, description: r.description ?? "", startsAt: r.starts_at, endsAt: r.ends_at, published: r.published, imagePath: r.image_url ?? undefined, imageUrl: imageUrlOf(r.image_url ?? null),
         emoji: KNOWN.get(r.id)?.emoji ?? (r.kind === "event" ? "🎉" : "🎀"), color: KNOWN.get(r.id)?.color ?? COLORS[i % COLORS.length],
       })));
-      setParts((p.data ?? []) as RawPart[]); setError(""); setLoading(false);
+      setParts(sortByRarity((p.data ?? []) as RawPart[])); setError(""); setLoading(false);
     } catch {
       setError("カタログを読み込めませんでした");
       setLoading(false);
@@ -58,7 +59,7 @@ export function CatalogProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo<Catalog>(() => {
     if (!supabaseConfigured) {
-      const items = DEMO_ITEMS;
+      const items = sortByRarity(DEMO_ITEMS);
       return { themes, items, starterItems: DEMO_STARTER, rawParts: [], itemById: new Map(items.map((i) => [i.id, i])), allItemById: new Map([...items, ...DEMO_STARTER].map((i) => [i.id, i])), defaultEquipment: DEFAULT_EQUIPMENT, defaultsReady: false, loading, error, reload, isActive };
     }
     const toItem = (r: RawPart): Item => ({

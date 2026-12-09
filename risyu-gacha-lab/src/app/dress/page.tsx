@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { useGame } from "@/lib/demo/useGame";
 import { CATEGORY_LABEL } from "@/lib/gacha/demoData";
 import { useCatalog } from "@/lib/catalog";
+import { sortByRarity } from "@/lib/composition";
 import { equippedIds, isEquipped, layerAdjustments, layerUrls, moveAcc, toggleItem, type Equipment } from "@/lib/avatar/equipment";
 import type { Category } from "@/lib/gacha/engine";
 import { Avatar } from "@/components/Avatar";
@@ -33,7 +34,7 @@ function DressInner() {
     const h = (e: BeforeUnloadEvent) => { if (dirty) e.preventDefault(); };
     window.addEventListener("beforeunload", h); return () => window.removeEventListener("beforeunload", h);
   }, [dirty]);
-  const list = useMemo(() => [...STARTER_ITEMS, ...ITEMS].filter((i) => i.category === cat && state?.owned[i.id]), [cat, state, ITEMS, STARTER_ITEMS]);
+  const list = useMemo(() => sortByRarity([...STARTER_ITEMS, ...ITEMS]).filter((i) => i.category === cat && state?.owned[i.id]), [cat, state, ITEMS, STARTER_ITEMS]);
   if (!state || !eq || loading) return <Loading />;
 
   const unowned = equippedIds(eq).filter((id) => !state.owned[id]);

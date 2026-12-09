@@ -12,6 +12,7 @@ import { field, rid } from "./common";
 import { PartAdjustmentEditor } from "./PartAdjustmentEditor";
 import { defaultLayerOrder } from "@/lib/avatar/equipment";
 import { AdminModal } from "./AdminModal";
+import { ThemeComposition } from "./ThemeComposition";
 
 type Form = { id: string; isNew: boolean; themeId: string; name: string; description: string; category: Category; rarity: Rarity; inPool: boolean; imagePath: string | null; adjustment: NonNullable<RawPart["adjustment"]>; layerOrder: number };
 
@@ -21,11 +22,14 @@ export function ItemsEditor({ onMsg }: { onMsg: (m: string) => void }) {
   const { themes, rawParts, reload } = useCatalog();
   const [themeId, setThemeId] = useState("");
   const [f, setF] = useState<Form | null>(null);
+  const [catFilter, setCatFilter] = useState<Category | "all">("all");
+  const [rarityFilter, setRarityFilter] = useState<Rarity | "all">("all");
   const [picked, setPicked] = useState<Picked | null>(null);
   const [warn, setWarn] = useState("");
   const [formError, setFormError] = useState(""); // モーダルの背後の通知は見えないため、内側に表示する
   const tid = themeId || themes[0]?.id || "";
-  const list = rawParts.filter((p) => p.theme_id === tid);
+  const themeParts = rawParts.filter((p) => p.theme_id === tid);
+  const list = themeParts.filter((p) => (catFilter === "all" || p.category === catFilter) && (rarityFilter === "all" || p.rarity === rarityFilter));
 
   const blank = (): Form => ({ id: `${tid}-${rid()}`, isNew: true, themeId: tid, name: "", description: "", category: "top", rarity: "N", inPool: true, imagePath: null, adjustment: defaultPartAdjustment("top"), layerOrder: defaultLayerOrder("top") });
   const edit = (p: RawPart) => {
@@ -93,7 +97,19 @@ export function ItemsEditor({ onMsg }: { onMsg: (m: string) => void }) {
         </select>
         <button className="btn btn-white px-3 py-1 text-sm" disabled={!tid} onClick={() => { resetPick(); setF(blank()); }}>＋ 追加</button>
       </div>
-      {!list.length && <p className="card p-3 text-center text-sm">このテーマにアイテムはありません</p>}
+      <ThemeComposition parts={themeParts} />
+      <div className="grid grid-cols-2 gap-2">
+        <select aria-label="パーツで絞り込み" className={field} value={catFilter} onChange={(e) => setCatFilter(e.target.value as Category | "all")}>
+          <option value="all">全パーツ</option>
+          {Object.entries(CATEGORY_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </select>
+        <select aria-label="レアリティで絞り込み" className={field} value={rarityFilter} onChange={(e) => setRarityFilter(e.target.value as Rarity | "all")}>
+          <option value="all">全レアリティ</option>
+          {[...RARITIES].reverse().map((r) => <option key={r}>{r}</option>)}
+        </select>
+      </div>
+      <p className="text-xs">{list.length} / {themeParts.length}件を表示</p>
+      {!list.length && <p className="card p-3 text-center text-sm">{themeParts.length ? "条件に合うアイテムがありません" : "このテーマにアイテムはありません"}</p>}
       {list.map((p) => (
         <div key={p.id} className={`card flex items-center gap-2 p-2 text-sm ${p.in_pool ? "" : "opacity-50"}`}>
           {p.image_path ? <img src={imageUrlOf(p.image_path)} alt="" className="pixel-img h-12 w-8 bg-petal" /> : <span className="h-12 w-8 bg-petal" />}
