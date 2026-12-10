@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/Avatar";
-import { defaultPartAdjustment } from "@/lib/avatar/adjustment";
+import { defaultPartAdjustment, BODY_X, BODY_Y, MAX_OFFSET, PART_HEIGHT, PART_WIDTH } from "@/lib/avatar/adjustment";
 import type { Category, PartAdjustment } from "@/lib/gacha/engine";
 
 function Control({ label, value, min, max, step, onChange }: {
@@ -23,10 +23,10 @@ export function PartAdjustmentEditor({ category, name, src, value, onChange }: {
   category: Category; name: string; src?: string; value: PartAdjustment; onChange: (value: PartAdjustment) => void;
 }) {
   const drag = useRef<{ pointerId: number; x: number; y: number; offsetX: number; offsetY: number } | null>(null);
-  const [scale, setScale] = useState(2); // スマホでは2倍にして、2つのプレビューを画面内に収める
+  const [scale, setScale] = useState(2); // 広い配置範囲を2つ並べるため倍率を抑える
   useEffect(() => {
     const wide = window.matchMedia("(min-width: 480px)");
-    const apply = () => setScale(wide.matches ? 3 : 2);
+    const apply = () => setScale(wide.matches ? 2 : 1.5);
     apply(); wide.addEventListener("change", apply);
     return () => wide.removeEventListener("change", apply);
   }, []);
@@ -43,8 +43,8 @@ export function PartAdjustmentEditor({ category, name, src, value, onChange }: {
     if (!start || start.pointerId !== e.pointerId) return;
     onChange({
       ...value,
-      offsetX: Math.max(-96, Math.min(96, Math.round(start.offsetX + (e.clientX - start.x) / scale))),
-      offsetY: Math.max(-96, Math.min(96, Math.round(start.offsetY + (e.clientY - start.y) / scale))),
+      offsetX: Math.max(-MAX_OFFSET, Math.min(MAX_OFFSET, Math.round(start.offsetX + (e.clientX - start.x) / scale))),
+      offsetY: Math.max(-MAX_OFFSET, Math.min(MAX_OFFSET, Math.round(start.offsetY + (e.clientY - start.y) / scale))),
     });
   };
   const stopDrag = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -61,16 +61,16 @@ export function PartAdjustmentEditor({ category, name, src, value, onChange }: {
         <div className="flex flex-wrap justify-center gap-2 text-center text-xs">
           <div className="space-y-1">
             <p>初期状態</p>
-            <div className="mx-auto w-fit rounded-lg bg-petal p-1"><Avatar scale={scale} layers={["/avatar/base_body.png", src]} /></div>
+            <div className="mx-auto w-fit rounded-lg bg-petal p-1"><Avatar full scale={scale} layers={["/avatar/base_body.png", src]} /></div>
           </div>
           <div className="space-y-1">
             <p>調整後（ドラッグで移動）</p>
             <div className="mx-auto w-fit touch-none select-none rounded-lg bg-petal p-1"
               onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={stopDrag} onPointerCancel={stopDrag}>
               <div className="relative">
-                <Avatar scale={scale} layers={["/avatar/base_body.png", src]} adjustments={{ [src]: value }} />
+                <Avatar full scale={scale} layers={["/avatar/base_body.png", src]} adjustments={{ [src]: value }} />
                 <span aria-hidden="true" className="pointer-events-none absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-sky-600 shadow"
-                  style={{ left: value.anchorX * scale, top: value.anchorY * scale }} />
+                  style={{ left: (value.anchorX + BODY_X) * scale, top: (value.anchorY + BODY_Y) * scale }} />
               </div>
             </div>
           </div>
@@ -81,12 +81,12 @@ export function PartAdjustmentEditor({ category, name, src, value, onChange }: {
       <div className="grid grid-cols-2 gap-3">
         <Control label="横方向の倍率" value={value.scaleX} min={0.1} max={4} step={0.05} onChange={(next) => update("scaleX", next)} />
         <Control label="縦方向の倍率" value={value.scaleY} min={0.1} max={4} step={0.05} onChange={(next) => update("scaleY", next)} />
-        <Control label="X移動（px）" value={value.offsetX} min={-96} max={96} step={1} onChange={(next) => update("offsetX", next)} />
-        <Control label="Y移動（px）" value={value.offsetY} min={-96} max={96} step={1} onChange={(next) => update("offsetY", next)} />
-        <Control label="基準点X（元画像px）" value={value.anchorX} min={0} max={64} step={1} onChange={(next) => update("anchorX", next)} />
-        <Control label="基準点Y（元画像px）" value={value.anchorY} min={0} max={96} step={1} onChange={(next) => update("anchorY", next)} />
+        <Control label="X移動（px）" value={value.offsetX} min={-MAX_OFFSET} max={MAX_OFFSET} step={1} onChange={(next) => update("offsetX", next)} />
+        <Control label="Y移動（px）" value={value.offsetY} min={-MAX_OFFSET} max={MAX_OFFSET} step={1} onChange={(next) => update("offsetY", next)} />
+        <Control label="基準点X（元画像px）" value={value.anchorX} min={-BODY_X} max={PART_WIDTH - BODY_X} step={1} onChange={(next) => update("anchorX", next)} />
+        <Control label="基準点Y（元画像px）" value={value.anchorY} min={-BODY_Y} max={PART_HEIGHT - BODY_Y} step={1} onChange={(next) => update("anchorY", next)} />
       </div>
-      <p className="text-xs opacity-70">基準点は元画像の64×96座標です。倍率変更時も基準点を保ちます。</p>
+      <p className="text-xs opacity-70">基準点はボディ左上を原点にした座標です（ボディの外側はマイナスや64・96超えの値）。倍率変更時も基準点を保ちます。配置できる範囲は、ボディの周りの余白を含む132×136です。</p>
     </section>
   );
 }

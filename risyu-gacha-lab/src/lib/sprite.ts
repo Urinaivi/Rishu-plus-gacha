@@ -1,4 +1,5 @@
 // スプライトシート／単体パーツの検証・切り出し（純関数。canvas非依存でテスト可能）
+import { BODY_X, BODY_Y, PART_HEIGHT, PART_WIDTH } from "./avatar/adjustment";
 export const CELL_W = 64, CELL_H = 96, COLS = 4, ROWS = 4;
 export interface Cell { data: Uint8ClampedArray; empty: boolean; blurry: boolean }
 export interface SplitResult { ok: boolean; scale: number; errors: string[]; warnings: string[]; cells: Cell[] }
@@ -40,7 +41,8 @@ export function splitSheet(width: number, height: number, rgba: Uint8ClampedArra
 const MAX_PART_WIDTH = 4096;
 const MAX_PART_HEIGHT = 4096;
 
-/** 任意サイズの単体パーツを、縦横比を保って64×96キャンバスへ中央配置で正規化する。 */
+/** 単体パーツを広いキャンバス(132×136)へ正規化する。132×136ちょうどの画像はそのまま使い、
+ *  それ以外は従来どおり縦横比を保って64×96へ収め、ボディ位置(BODY_X, BODY_Y)の中央に置く。 */
 export function normalizePart(width: number, height: number, rgba: Uint8ClampedArray): { ok: boolean; error?: string; warning?: string; cell?: Cell } {
   if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1)
     return { ok: false, error: "画像サイズを読み取れませんでした。" };
@@ -49,12 +51,17 @@ export function normalizePart(width: number, height: number, rgba: Uint8ClampedA
   if (rgba.length !== width * height * 4)
     return { ok: false, error: "画像データが不完全です。" };
 
-  const out = new Uint8ClampedArray(CELL_W * CELL_H * 4);
+  if (width === PART_WIDTH && height === PART_HEIGHT) {
+    let empty = true;
+    for (let i = 3; i < rgba.length; i += 4) if (rgba[i] !== 0) { empty = false; break; }
+    return { ok: true, cell: { data: new Uint8ClampedArray(rgba), empty, blurry: false } };
+  }
+  const out = new Uint8ClampedArray(PART_WIDTH * PART_HEIGHT * 4);
   const scale = Math.min(CELL_W / width, CELL_H / height);
   const dw = Math.max(1, Math.round(width * scale));
   const dh = Math.max(1, Math.round(height * scale));
-  const dx = Math.floor((CELL_W - dw) / 2);
-  const dy = Math.floor((CELL_H - dh) / 2);
+  const dx = BODY_X + Math.floor((CELL_W - dw) / 2);
+  const dy = BODY_Y + Math.floor((CELL_H - dh) / 2);
   let empty = true;
 
   for (let y = 0; y < dh; y++) {
@@ -62,10 +69,10 @@ export function normalizePart(width: number, height: number, rgba: Uint8ClampedA
     for (let x = 0; x < dw; x++) {
       const sx = Math.min(width - 1, Math.floor(x * width / dw));
       const from = (sy * width + sx) * 4;
-      const to = ((dy + y) * CELL_W + dx + x) * 4;
+      const to = ((dy + y) * PART_WIDTH + dx + x) * 4;
       for (let k = 0; k < 4; k++) out[to + k] = rgba[from + k];
       if (rgba[from + 3] !== 0) empty = false;
     }
   }
-  return { ok: true, cell: { data: out, empty, blurry: false }, warning: width !== CELL_W || height !== CELL_H ? `${width}×${height}pxを64×96pxへ縦横比を保って縮小しました。` : undefined };
+  return { ok: true, cell: { data: out, empty, blurry: false }, warning: width !== CELL_W || height !== CELL_H ? `${width}×${height}pxを64×96pxへ縦横比を保って合わせました。位置を保ちたい場合は132×136pxの画像を使ってください。` : undefined };
 }

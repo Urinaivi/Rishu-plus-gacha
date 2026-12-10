@@ -1,7 +1,14 @@
 import type { Category, PartAdjustment } from "../gacha/engine";
 
-export const PART_WIDTH = 64;
-export const PART_HEIGHT = 96;
+// パーツ画像は余白付きの広いキャンバス(132×136)に載せる。ボディ(64×96)はその中の(BODY_X, BODY_Y)に置く。
+// 基準点(anchorX/Y)は従来どおり「ボディ左上が原点の座標」なので、既存の調整値はそのまま使える。
+export const BODY_WIDTH = 64;
+export const BODY_HEIGHT = 96;
+export const PART_WIDTH = 132;
+export const PART_HEIGHT = 136;
+export const BODY_X = 31;
+export const BODY_Y = 23;
+export const MAX_OFFSET = 140;
 
 export function defaultAnchor(category: Category, name = ""): { anchorX: number; anchorY: number } {
   const anchorY: Record<Category, number> = {
@@ -35,10 +42,10 @@ export function normalizePartAdjustment(value: unknown, category: Category, name
   return {
     scaleX: bounded("scaleX", defaults.scaleX, 0.1, 4),
     scaleY: bounded("scaleY", defaults.scaleY, 0.1, 4),
-    offsetX: bounded("offsetX", defaults.offsetX, -96, 96),
-    offsetY: bounded("offsetY", defaults.offsetY, -96, 96),
-    anchorX: bounded("anchorX", defaults.anchorX, 0, PART_WIDTH),
-    anchorY: bounded("anchorY", defaults.anchorY, 0, PART_HEIGHT),
+    offsetX: bounded("offsetX", defaults.offsetX, -MAX_OFFSET, MAX_OFFSET),
+    offsetY: bounded("offsetY", defaults.offsetY, -MAX_OFFSET, MAX_OFFSET),
+    anchorX: bounded("anchorX", defaults.anchorX, -BODY_X, PART_WIDTH - BODY_X),
+    anchorY: bounded("anchorY", defaults.anchorY, -BODY_Y, PART_HEIGHT - BODY_Y),
   };
 }
 
@@ -50,7 +57,8 @@ export function transformPartPixels(
   if (source.length !== PART_WIDTH * PART_HEIGHT * 4) {
     throw new Error(`Part image must be ${PART_WIDTH}×${PART_HEIGHT}`);
   }
-  const { scaleX, scaleY, offsetX, offsetY, anchorX, anchorY } = adjustment;
+  const { scaleX, scaleY, offsetX, offsetY } = adjustment;
+  const anchorX = adjustment.anchorX + BODY_X, anchorY = adjustment.anchorY + BODY_Y; // ボディ座標→キャンバス座標
   if (![scaleX, scaleY, offsetX, offsetY, anchorX, anchorY].every(Number.isFinite) || scaleX <= 0 || scaleY <= 0) {
     throw new Error("Invalid part adjustment");
   }

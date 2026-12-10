@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { sb } from "@/lib/supabase/client";
 import { imageUrlOf, useCatalog, type RawPart } from "@/lib/catalog";
 import { CATEGORY_LABEL } from "@/lib/gacha/demoData";
@@ -8,7 +8,8 @@ import { defaultPartAdjustment, normalizePartAdjustment } from "@/lib/avatar/adj
 import { normalizePart } from "@/lib/sprite";
 import { cellToBlob, cellToDataUrl, fileToRgba, rgbaToDataUrl } from "@/lib/spriteBrowser";
 import { checkPartFile } from "@/lib/image";
-import { cropRgba, type Rect, type Rgba } from "@/lib/crop";
+import { cropRgba, detectBackground, removeBackground, restoreRect, type Rect, type Rgba } from "@/lib/crop";
+import { loadCrop, loadReuse, saveCrop, saveReuse } from "@/lib/cropMemory";
 import { CropEditor } from "./CropEditor";
 import { field, rid } from "./common";
 import { PartAdjustmentEditor } from "./PartAdjustmentEditor";
@@ -20,6 +21,9 @@ type Form = { id: string; isNew: boolean; themeId: string; name: string; descrip
 
 type Picked = { type: "png" | "gif"; body: Blob; preview: string };
 
+const rgbHex = (c: [number, number, number]) => `#${c.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+const hexRgb = (h: string): [number, number, number] => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)) as [number, number, number];
+
 export function ItemsEditor({ onMsg }: { onMsg: (m: string) => void }) {
   const { themes, rawParts, reload } = useCatalog();
   const [themeId, setThemeId] = useState("");
@@ -30,6 +34,11 @@ export function ItemsEditor({ onMsg }: { onMsg: (m: string) => void }) {
   const [warn, setWarn] = useState("");
   const [source, setSource] = useState<(Rgba & { url: string }) | null>(null); // 切り取り元（PNGのみ）
   const [cropping, setCropping] = useState(false);
+  const [cropRect, setCropRect] = useState<Rect | null>(null); // 今の画像に適用中の切り取り範囲
+  const [reuseCrop, setReuseCrop] = useState(true); // 前回の切り取りを次の画像にも当てはめる
+  const [bgOn, setBgOn] = useState(false), [bgTol, setBgTol] = useState(10), [bgContig, setBgContig] = useState(true);
+  const [bgColor, setBgColor] = useState<[number, number, number] | null>(null); // nullなら四隅から自動判定
+  useEffect(() => { setReuseCrop(loadReuse()); }, []);
   const [formError, setFormError] = useState(""); // モーダルの背後の通知は見えないため、内側に表示する
   const tid = themeId || themes[0]?.id || "";
   const themeParts = rawParts.filter((p) => p.theme_id === tid);
@@ -41,17 +50,35 @@ export function ItemsEditor({ onMsg }: { onMsg: (m: string) => void }) {
     setF({ id: p.id, isNew: false, themeId: p.theme_id, name: p.name, description: p.description ?? "", category: p.category, rarity: p.rarity, inPool: p.in_pool, imagePath: p.image_path, adjustment: normalizePartAdjustment(p.adjustment, p.category, p.name), layerOrder: Number.isFinite(p.layer_order) ? p.layer_order : defaultLayerOrder(p.category) });
   };
 
-  const resetPick = () => { setPicked(null); setWarn(""); setFormError(""); setSource(null); setCropping(false); };
-  const usePng = async (img: Rgba) => {
+  const resetPick = () => { setPicked(null); setWarn(""); setFormError(""); setSource(null); setCropping(false); setCropRect(null); setBgOn(false); setBgColor(null); };
+  // 背景透過後の画像（切り取りの元になる）
+  const autoBg = useMemo(() => (source ? detectBackground(source) : null), [source]);
+  const base = useMemo<(Rgba & { url: string }) | null>(() => {
+    if (!source) return null;
+    const color = bgColor ?? autoBg;
+    if (!bgOn || !color) return source;
+    const out = removeBackground(source, { color, tolerance: bgTol, contiguous: bgContig });
+    return { ...out, url: rgbaToDataUrl(out) };
+  }, [source, bgOn, bgTol, bgContig, bgColor, autoBg]);
+  // 透過の設定が変わったら、切り取り済みの画像も作り直す
+  useEffect(() => {
+    if (!base) return;
+    const t = setTimeout(() => { usePng(cropRect ? cropRgba(base, cropRect) : base).catch(() => setFormError("画像を処理できません")); }, 200);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [base, cropRect]);
+  async function usePng(img: Rgba) {
     const r = normalizePart(img.width, img.height, img.data);
     if (!r.ok || !r.cell) return setFormError(r.error ?? "画像を処理できません");
     setFormError("");
     setPicked({ type: "png", body: await cellToBlob(r.cell), preview: cellToDataUrl(r.cell) });
     setWarn(r.warning ?? "");
-  };
-  const applyCrop = async (rect: Rect) => {
+  }
+  const applyCrop = (rect: Rect) => {
     if (!source) return;
-    try { await usePng(cropRgba(source, rect)); setCropping(false); } catch { setFormError("切り取りに失敗しました"); }
+    const whole = rect.x === 0 && rect.y === 0 && rect.w === source.width && rect.h === source.height;
+    saveCrop({ rect, width: source.width, height: source.height }); // 次の画像でも使えるよう覚えておく
+    setCropRect(whole ? null : rect); setCropping(false);
   };
   const pickFile = async (fl: File | null) => {
     resetPick(); if (!fl) return;
@@ -69,7 +96,9 @@ export function ItemsEditor({ onMsg }: { onMsg: (m: string) => void }) {
       }
       const img = await fileToRgba(fl);
       setSource({ width: img.width, height: img.height, data: img.data, url: rgbaToDataUrl(img) });
-      await usePng(img);
+      const saved = reuseCrop ? loadCrop() : null;
+      if (saved) setCropRect(restoreRect(saved, img.width, img.height)); // 以降はeffectが切り取り済み画像を作る
+      else await usePng(img);
     } catch {
       setFormError("画像を読み込めませんでした。別の画像で試してください");
     }
@@ -126,7 +155,7 @@ export function ItemsEditor({ onMsg }: { onMsg: (m: string) => void }) {
       {!list.length && <p className="card p-3 text-center text-sm">{themeParts.length ? "条件に合うアイテムがありません" : "このテーマにアイテムはありません"}</p>}
       {list.map((p) => (
         <div key={p.id} className={`card flex items-center gap-2 p-2 text-sm ${p.in_pool ? "" : "opacity-50"}`}>
-          {p.image_path ? <img src={imageUrlOf(p.image_path)} alt="" className="pixel-img h-12 w-8 bg-petal" /> : <span className="h-12 w-8 bg-petal" />}
+          {p.image_path ? <img src={imageUrlOf(p.image_path)} alt="" className="pixel-img h-12 w-12 bg-petal object-contain" /> : <span className="h-12 w-12 bg-petal" />}
           <div className="flex-1"><b>{p.name}</b><div className="text-xs opacity-70">{CATEGORY_LABEL[p.category]}・{p.rarity}・レイヤー{Number.isFinite(p.layer_order) ? p.layer_order : defaultLayerOrder(p.category)}{p.in_pool ? "" : "・排出対象外"}</div></div>
           <button className="btn btn-white px-3 py-1 text-xs" onClick={() => edit(p)}>編集</button>
           <button className="btn btn-white px-3 py-1 text-xs" onClick={() => del(p.id)}>削除</button>
@@ -168,8 +197,24 @@ export function ItemsEditor({ onMsg }: { onMsg: (m: string) => void }) {
           <label className="flex items-center gap-2"><input type="checkbox" className="size-5" checked={f.inPool} onChange={(e) => setF({ ...f, inPool: e.target.checked })} />排出対象にする</label>
           <label className="block text-xs">画像（PNG：20MBまで／GIF：2MBまで）<input type="file" accept="image/png,image/gif" className="block min-h-11 w-full" onChange={(e) => pickFile(e.target.files?.[0] ?? null)} /></label>
           {warn && <p className="text-xs text-berry">{warn}</p>}
-          {source && !cropping && <button type="button" className="btn btn-white w-full px-3 py-1 text-sm" onClick={() => setCropping(true)}>✂ 画像を切り取る</button>}
-          {source && cropping && <CropEditor url={source.url} width={source.width} height={source.height} onApply={applyCrop} onCancel={() => setCropping(false)} />}
+          {source && base && (
+            <div className="space-y-2 rounded-xl bg-petal p-2 text-xs">
+              <label className="flex items-center gap-2"><input type="checkbox" className="size-5" checked={reuseCrop} onChange={(e) => { setReuseCrop(e.target.checked); saveReuse(e.target.checked); }} />次の画像にも前回の切り取りを使う</label>
+              <label className="flex items-center gap-2"><input type="checkbox" className="size-5" checked={bgOn} onChange={(e) => setBgOn(e.target.checked)} />背景を透明にする（四隅の色を消す）</label>
+              {bgOn && (
+                <div className="space-y-1 pl-7">
+                  <label className="flex items-center gap-2">消す色
+                    <input type="color" aria-label="消す背景色" value={rgbHex(bgColor ?? autoBg ?? [255, 255, 255])} onChange={(e) => setBgColor(hexRgb(e.target.value))} />
+                    {bgColor && <button type="button" className="underline" onClick={() => setBgColor(null)}>自動に戻す</button>}
+                  </label>
+                  <label className="block">近い色もどれだけ消すか：{bgTol}<input type="range" min={0} max={60} value={bgTol} className="w-full" onChange={(e) => setBgTol(e.currentTarget.valueAsNumber)} /></label>
+                  <label className="flex items-center gap-2"><input type="checkbox" className="size-5" checked={bgContig} onChange={(e) => setBgContig(e.target.checked)} />外側とつながった部分だけ消す（目の白などを残す）</label>
+                </div>
+              )}
+              {!cropping && <button type="button" className="btn btn-white w-full px-3 py-1 text-sm" onClick={() => setCropping(true)}>✂ 画像を切り取る{cropRect ? `（現在 ${cropRect.w}×${cropRect.h}）` : ""}</button>}
+            </div>
+          )}
+          {source && base && cropping && <CropEditor url={base.url} width={base.width} height={base.height} initial={cropRect ?? undefined} onApply={applyCrop} onCancel={() => setCropping(false)} />}
           <PartAdjustmentEditor category={f.category} name={f.name} src={picked?.preview ?? imageUrlOf(f.imagePath)} value={f.adjustment}
             onChange={(adjustment) => setF({ ...f, adjustment })} />
           {formError && <p role="alert" className="rounded-xl bg-petal p-2 text-sm text-berry">{formError}</p>}

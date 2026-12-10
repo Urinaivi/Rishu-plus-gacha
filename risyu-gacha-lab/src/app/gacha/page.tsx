@@ -79,8 +79,8 @@ function GachaInner() {
           {inTab.map((t) => (
             <button key={t.id} onClick={() => setThemeId(t.id)} className="card block w-full overflow-hidden text-left" style={{ background: t.color }}>
               {t.imageUrl
-                ? <img src={t.imageUrl} alt={t.name} className="h-44 w-full object-cover" />
-                : <div className="flex h-44 items-center justify-center text-7xl">{t.emoji}</div>}
+                ? <img src={t.imageUrl} alt={t.name} className="aspect-video w-full object-cover" />
+                : <div className="flex aspect-video items-center justify-center text-7xl">{t.emoji}</div>}
               <div className="p-4"><p className="text-xs opacity-70">{remaining(t.endsAt)}</p><h2 className="mt-1 text-lg font-bold">{t.name}</h2><p className="mt-1 text-sm">{t.description}</p></div>
             </button>
           ))}
@@ -96,7 +96,7 @@ function GachaInner() {
       {!theme && <p className="card p-4 text-center text-sm">開催中のガチャはありません</p>}
       {theme && <>
       <section className="card overflow-hidden text-center" style={{ background: theme.color }}>
-        {theme.imageUrl && <img src={theme.imageUrl} alt="" className="h-24 w-full object-cover" />}
+        {theme.imageUrl && <img src={theme.imageUrl} alt="" className="aspect-video w-full object-cover" />}
         <div className="p-2">
           <h1 className="text-lg font-bold">{theme.imageUrl ? "" : `${theme.emoji} `}{theme.name}</h1>
           <p className="text-xs">{theme.description}</p>
