@@ -16,6 +16,19 @@ function loadImage(url?: string): Promise<HTMLImageElement | null> {
 }
 const rr = (g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
 
+/** 不透明な部分の外接矩形。読み取れない場合は画像全体。 */
+function opaqueBounds(im: HTMLImageElement): { x: number; y: number; w: number; h: number } {
+  const all = { x: 0, y: 0, w: im.width, h: im.height };
+  try {
+    const c = document.createElement("canvas"); c.width = im.width; c.height = im.height;
+    const g = c.getContext("2d", { willReadFrequently: true })!; g.drawImage(im, 0, 0);
+    const d = g.getImageData(0, 0, im.width, im.height).data;
+    let x0 = im.width, y0 = im.height, x1 = -1, y1 = -1;
+    for (let y = 0; y < im.height; y++) for (let x = 0; x < im.width; x++) if (d[(y * im.width + x) * 4 + 3] > 0) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    return x1 < 0 ? all : { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+  } catch { return all; }
+}
+
 export async function renderResultImage(result: DrawResult, themeName: string, emoji: string, get: (id: string) => Item): Promise<Blob> {
   const n = result.pulls.length, cols = n === 1 ? 1 : 5, rows = Math.ceil(n / cols);
   const sc = n === 1 ? 3 : 2, cw = n === 1 ? 240 : 164, ch = sc * 96 + 56, gap = 12, pad = 28, head = 110, foot = 50;
@@ -34,7 +47,12 @@ export async function renderResultImage(result: DrawResult, themeName: string, e
     g.fillStyle = "#fff"; rr(g, x, y, cw, ch, 18); g.fill();
     g.lineWidth = 4; g.strokeStyle = RC[p.rarity]; rr(g, x, y, cw, ch, 18); g.stroke();
     const im = imgs[i];
-    if (im) { g.imageSmoothingEnabled = false; const fit = Math.min(64 * sc / im.width, 96 * sc / im.height), dw = im.width * fit, dh = im.height * fit; g.drawImage(im, x + (cw - dw) / 2, y + 8 + (96 * sc - dh) / 2, dw, dh); }
+    if (im) {
+      g.imageSmoothingEnabled = false;
+      const b = opaqueBounds(im); // 余白付きの広い画像でも、絵の部分を大きく見せる
+      const fit = Math.min(64 * sc / b.w, 96 * sc / b.h), dw = b.w * fit, dh = b.h * fit;
+      g.drawImage(im, b.x, b.y, b.w, b.h, x + (cw - dw) / 2, y + 8 + (96 * sc - dh) / 2, dw, dh);
+    }
     else { g.font = `${40 * sc}px ${font}`; g.fillText(emoji, x + cw / 2, y + 8 + 66 * sc); }
     g.fillStyle = RC[p.rarity]; rr(g, x + 8, y + 8, p.rarity === "SECRET" ? 64 : 44, 22, 11); g.fill();
     g.fillStyle = "#fff"; g.font = `bold 14px ${font}`; g.fillText(p.rarity === "SECRET" ? "SECRET" : p.rarity, x + 8 + (p.rarity === "SECRET" ? 32 : 22), y + 24);
