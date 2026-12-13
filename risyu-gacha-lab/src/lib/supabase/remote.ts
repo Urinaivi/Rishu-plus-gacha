@@ -3,6 +3,14 @@ import type { Guarantee, Rarity } from "../gacha/engine";
 import type { DrawResult, GameState, HistoryEntry } from "../demo/store";
 import { sb } from "./client";
 
+/** コーデは並び順(sort_order)付きで読む。0018未適用の環境では作成順で読む。 */
+async function loadOutfits(c: ReturnType<typeof sb>, uid: string) {
+  const q = await c.from("avatar_outfits").select("id,name,equipment").eq("user_id", uid).order("sort_order").order("created_at");
+  if (!q.error) return q.data ?? [];
+  const fb = await c.from("avatar_outfits").select("id,name,equipment").eq("user_id", uid).order("created_at");
+  return fb.data ?? [];
+}
+
 export async function loadRemote(uid: string): Promise<GameState> {
   const c = sb();
   const [p, items, hist, eq, outfits] = await Promise.all([
@@ -10,7 +18,7 @@ export async function loadRemote(uid: string): Promise<GameState> {
     c.from("user_items").select("part_id,count").eq("user_id", uid),
     c.from("draw_history").select("id,theme_id,part_id,rarity,is_free,guarantee,created_at").eq("user_id", uid).order("id", { ascending: false }).limit(100),
     c.from("avatar_equipment").select("equipment").eq("user_id", uid).maybeSingle(),
-    c.from("avatar_outfits").select("id,name,equipment").eq("user_id", uid).order("created_at"),
+    loadOutfits(c, uid),
   ]);
   if (p.error) throw p.error;
   const owned: Record<string, number> = {};
@@ -19,7 +27,7 @@ export async function loadRemote(uid: string): Promise<GameState> {
   return {
     nickname: p.data.nickname, coins: p.data.coins, pity: p.data.pity_count, owned, history, processed: {},
     equipment: normalizeEquipment(eq.data?.equipment ?? { slots: {}, acc: [] }),
-    outfits: (outfits.data ?? []) as GameState["outfits"],
+    outfits: outfits as GameState["outfits"],
   };
 }
 

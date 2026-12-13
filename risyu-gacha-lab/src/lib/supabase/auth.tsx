@@ -97,7 +97,7 @@ function LoginForm() {
   if (resetMode) return <PasswordResetRequest onBack={() => setResetMode(false)} />;
   return (
     <main className="space-y-4 pt-8 text-center">
-      <h1 className="font-pixel text-3xl text-berry">Risyu+ Gacha Lab</h1>
+      <h1 className="mx-auto max-w-[260px]"><img src="/ui/title.png" alt="Risyu+ ガチャ" className="mx-auto w-full" /></h1>
       <p className="text-sm">管理者から受け取ったアカウントでログインしてください</p>
       <div className="card space-y-3 p-5">
         <input className={field} type="email" autoComplete="username" placeholder="メールアドレス" value={email} onChange={(e) => setEmail(e.target.value)} />

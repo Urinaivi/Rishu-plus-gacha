@@ -35,10 +35,23 @@ export function useGame() {
   const saveEquipment = (eq: Equipment) => mutate(
     () => sb().from("avatar_equipment").upsert({ user_id: userId, equipment: eq }), (s) => ({ ...s, equipment: eq }));
   const addOutfit = (name: string, eq: Equipment) => mutate(
-    () => sb().from("avatar_outfits").insert({ user_id: userId, name, equipment: eq }),
-    (s) => ({ ...s, outfits: [...s.outfits, { id: crypto.randomUUID(), name, equipment: eq }].slice(-10) }));
+    async () => { // 0018未適用でも保存できるよう、sort_order付きが失敗したら付けずに再試行
+      const next = (state?.outfits.length ?? 0) + 1;
+      const r = await sb().from("avatar_outfits").insert({ user_id: userId, name, equipment: eq, sort_order: next });
+      return r.error ? sb().from("avatar_outfits").insert({ user_id: userId, name, equipment: eq }) : r;
+    },
+    (s) => ({ ...s, outfits: [...s.outfits, { id: crypto.randomUUID(), name, equipment: eq }].slice(-30) }));
+  const renameOutfit = (id: string, name: string) => mutate(
+    () => sb().from("avatar_outfits").update({ name }).eq("id", id), (s) => ({ ...s, outfits: s.outfits.map((o) => (o.id === id ? { ...o, name } : o)) }));
+  /** ids の並びが新しい順番 */
+  const reorderOutfits = (ids: string[]) => mutate(
+    async () => {
+      const rs = await Promise.all(ids.map((id, i) => sb().from("avatar_outfits").update({ sort_order: i + 1 }).eq("id", id)));
+      return { error: rs.find((r) => r.error)?.error ?? null };
+    },
+    (s) => ({ ...s, outfits: ids.map((id) => s.outfits.find((o) => o.id === id)!).filter(Boolean) }));
   const removeOutfit = (id: string) => mutate(
     () => sb().from("avatar_outfits").delete().eq("id", id), (s) => ({ ...s, outfits: s.outfits.filter((o) => o.id !== id) }));
   const reset = useCallback(() => setState(resetDemo()), []);
-  return { state, loadError, draw, saveEquipment, addOutfit, removeOutfit, reset, demo: !supabaseConfigured };
+  return { state, loadError, draw, saveEquipment, addOutfit, removeOutfit, renameOutfit, reorderOutfits, reset, demo: !supabaseConfigured };
 }

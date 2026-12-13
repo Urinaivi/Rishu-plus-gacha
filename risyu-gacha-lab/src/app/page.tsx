@@ -14,7 +14,7 @@ import { loadPartnerEquipment } from "@/lib/supabase/remote";
 export default function Home() {
   const { state, loadError, reset, demo } = useGame();
   const { userId, signOut, isAdmin } = useAuth();
-  const { items: ITEMS, allItemById, defaultEquipment } = useCatalog();
+  const { allItemById, defaultEquipment } = useCatalog();
   const [partnerEquipment, setPartnerEquipment] = useState<Equipment | null>(null);
   const [partnerError, setPartnerError] = useState("");
   const [partnerRealtimeError, setPartnerRealtimeError] = useState("");
@@ -56,8 +56,6 @@ export default function Home() {
     };
   }, [userId]);
   if (!state) return loadError ? <p className="p-8 text-center">{loadError}</p> : <Loading />;
-  const ownedKinds = ITEMS.filter((i) => state.owned[i.id]).length;
-  const rate = ITEMS.length ? Math.round((ownedKinds / ITEMS.length) * 100) : 0;
   if (!partnerEquipment && !partnerError) return <Loading />;
   const displayedPartnerEquipment = partnerEquipment ?? defaultEquipment;
   return (
@@ -88,9 +86,6 @@ export default function Home() {
             layers={layerUrls(displayedPartnerEquipment, (id) => allItemById.get(id))}
             adjustments={layerAdjustments(displayedPartnerEquipment, (id) => allItemById.get(id))}
           />
-        </div>
-        <div className="avatar-status">
-          <span>図鑑 {rate}%</span>
         </div>
       </section>
       {(partnerError || partnerRealtimeError) && (

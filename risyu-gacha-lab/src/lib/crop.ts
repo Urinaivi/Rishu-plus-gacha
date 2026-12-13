@@ -6,7 +6,7 @@ export interface Rgba { width: number; height: number; data: Uint8ClampedArray }
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 /** ハンドルをdx,dy(元画像のpx)だけ動かした範囲。縦横比は自由で、1px未満や画像外にはならない。 */
-export function dragRect(start: Rect, handle: Handle, dx: number, dy: number, width: number, height: number, view?: Rect): Rect {
+export function dragRect(start: Rect, handle: Handle, dx: number, dy: number, width: number, height: number, view?: Rect, aspect?: number): Rect {
   dx = Math.round(dx); dy = Math.round(dy);
   // 動ける範囲。ズーム表示中は表示範囲(view)の中に収める
   const x0 = view ? view.x : 0, y0 = view ? view.y : 0, x1 = view ? Math.min(width, view.x + view.w) : width, y1 = view ? Math.min(height, view.y + view.h) : height;
@@ -18,7 +18,32 @@ export function dragRect(start: Rect, handle: Handle, dx: number, dy: number, wi
   if (handle.includes("e")) right = clamp(right + dx, left + 1, x1);
   if (handle.includes("n")) top = clamp(top + dy, y0, bottom - 1);
   if (handle.includes("s")) bottom = clamp(bottom + dy, top + 1, y1);
-  return { x: left, y: top, w: right - left, h: bottom - top };
+  const free = { x: left, y: top, w: right - left, h: bottom - top };
+  return aspect ? lockAspect(free, start, handle, aspect, { x0, y0, x1, y1 }) : free;
+}
+
+/** 縦横比(w/h)を固定したままリサイズする。動かさない側（対角の角・反対の辺）を基準に、範囲内へ収める。 */
+function lockAspect(free: Rect, start: Rect, handle: Handle, aspect: number, b: { x0: number; y0: number; x1: number; y1: number }): Rect {
+  const west = handle.includes("w"), east = handle.includes("e"), north = handle.includes("n"), south = handle.includes("s");
+  let w = free.w, h = free.h;
+  if (west || east) h = w / aspect; else w = h * aspect; // 上下の辺だけ動かした時は高さに合わせて幅を決める
+  const ax = east ? start.x : west ? start.x + start.w : start.x + start.w / 2;
+  const ay = south ? start.y : north ? start.y + start.h : start.y + start.h / 2;
+  const roomX = east ? b.x1 - ax : west ? ax - b.x0 : 2 * Math.min(ax - b.x0, b.x1 - ax);
+  const roomY = south ? b.y1 - ay : north ? ay - b.y0 : 2 * Math.min(ay - b.y0, b.y1 - ay);
+  const k = Math.min(1, roomX / w, roomY / h);
+  w = Math.max(1, Math.round(w * k)); h = Math.max(1, Math.round(w / aspect));
+  if (h > roomY) { h = Math.max(1, Math.floor(roomY)); w = Math.max(1, Math.round(h * aspect)); }
+  const x = east ? ax : west ? ax - w : Math.round(ax - w / 2);
+  const y = south ? ay : north ? ay - h : Math.round(ay - h / 2);
+  return { x, y, w, h };
+}
+
+/** 画像に収まる最大の縦横比(aspect=w/h)の枠を中央に置く。 */
+export function maxAspectRect(width: number, height: number, aspect: number): Rect {
+  let w = width, h = Math.round(w / aspect);
+  if (h > height) { h = height; w = Math.round(h * aspect); }
+  return { x: Math.floor((width - w) / 2), y: Math.floor((height - h) / 2), w: Math.max(1, w), h: Math.max(1, h) };
 }
 
 /** 切り取り枠が見やすい大きさで映るよう、枠の周りに余白を足した表示範囲（画像内に収める）。 */

@@ -1,7 +1,7 @@
 import { CELL_H, CELL_W, type Cell } from "./sprite";
 import { PART_HEIGHT, PART_WIDTH } from "./avatar/adjustment";
 
-export async function fileToRgba(file: File): Promise<{ width: number; height: number; data: Uint8ClampedArray }> {
+export async function fileToRgba(file: Blob): Promise<{ width: number; height: number; data: Uint8ClampedArray }> {
   const bmp = await createImageBitmap(file, { premultiplyAlpha: "none", colorSpaceConversion: "none" });
   const c = document.createElement("canvas"); c.width = bmp.width; c.height = bmp.height;
   const g = c.getContext("2d", { willReadFrequently: true })!; g.imageSmoothingEnabled = false; g.drawImage(bmp, 0, 0);

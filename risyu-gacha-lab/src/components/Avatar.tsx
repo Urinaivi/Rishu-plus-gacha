@@ -1,103 +1,47 @@
 // レイヤー合成：ボディは64×96のまま、パーツは余白付きの広いキャンバス(132×136)に描く。
 // 旧形式の64×96画像はボディ位置(BODY_X, BODY_Y)にそのまま置く。
 "use client";
-import { useEffect, useRef, useState } from "react";
-import { transformPartPixels, BODY_HEIGHT, BODY_WIDTH, BODY_X, BODY_Y, PART_HEIGHT, PART_WIDTH } from "@/lib/avatar/adjustment";
+import { useState } from "react";
+import { BODY_HEIGHT, BODY_WIDTH, BODY_X, BODY_Y, PART_HEIGHT, PART_WIDTH } from "@/lib/avatar/adjustment";
 import { isGifSrc } from "@/lib/image";
 import type { PartAdjustment } from "@/lib/gacha/engine";
 
-function AdjustedLayer({ src, adjustment, width, height }: { src: string; adjustment: PartAdjustment; width: number; height: number }) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const sourcePixels = useRef<Uint8ClampedArray | null>(null);
-  const [error, setError] = useState("");
-  const [ready, setReady] = useState(false);
-
-  useEffect(() => {
-    sourcePixels.current = null;
-    setReady(false);
-    setError("");
-    const image = new Image();
-    let disposed = false;
-    try {
-      if (new URL(src, window.location.href).origin !== window.location.origin) image.crossOrigin = "anonymous";
-    } catch { setError("画像URLが正しくありません"); return; }
-    image.onload = () => {
-      if (disposed) return;
-      try {
-        const source = document.createElement("canvas");
-        source.width = PART_WIDTH; source.height = PART_HEIGHT;
-        const sourceContext = source.getContext("2d", { willReadFrequently: true });
-        if (!sourceContext) throw new Error("画像データを読み込めません");
-        sourceContext.imageSmoothingEnabled = false;
-        if (image.naturalWidth === BODY_WIDTH && image.naturalHeight === BODY_HEIGHT) sourceContext.drawImage(image, BODY_X, BODY_Y);
-        else sourceContext.drawImage(image, 0, 0, PART_WIDTH, PART_HEIGHT);
-        const pixels = sourceContext.getImageData(0, 0, PART_WIDTH, PART_HEIGHT);
-        sourcePixels.current = new Uint8ClampedArray(pixels.data);
-        const canvas = canvasRef.current;
-        if (!canvas) throw new Error("調整プレビューを作成できません");
-        canvas.width = PART_WIDTH; canvas.height = PART_HEIGHT;
-        setReady(true);
-      } catch (reason) {
-        const message = reason instanceof Error ? reason.message : "パーツを調整できません";
-        setError(message);
-      }
-    };
-    image.onerror = () => { if (!disposed) setError("パーツ画像を読み込めません"); };
-    image.src = src;
-    return () => { disposed = true; image.onload = null; image.onerror = null; };
-  }, [src]);
-
-  useEffect(() => {
-    if (!ready || !sourcePixels.current) return;
-    const context = canvasRef.current?.getContext("2d");
-    if (!context) { setError("調整プレビューを作成できません"); return; }
-    try {
-      context.imageSmoothingEnabled = false;
-      const pixels = context.createImageData(PART_WIDTH, PART_HEIGHT);
-      pixels.data.set(transformPartPixels(sourcePixels.current, adjustment));
-      context.putImageData(pixels, 0, 0);
-      setError("");
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "パーツを調整できません");
-    }
-  }, [adjustment, ready]);
-
-  if (error) return (
-    <span className="relative block" style={{ width, height }}>
-      <img src={src} alt="" className="pixel-img absolute inset-0" style={{ width, height }} />
-      <span role="img" aria-label={`パーツ調整エラー: ${error}`} title={error} className="absolute right-0 top-0 rounded bg-red-700 px-1 text-xs text-white">!</span>
-    </span>
-  );
-  return <canvas ref={canvasRef} aria-hidden="true" className="pixel-img absolute inset-0" style={{ width, height }} />;
+// 画像の大きさで形式を判定する：64×96は旧形式（ボディ位置に置く）、それ以外は132×136のキャンバス全体。
+// 読み込み前は隠しておき、キャッシュ済みでloadが来ない場合もref側で拾う。
+function useLegacy() {
+  const [legacy, setLegacy] = useState<boolean | null>(null);
+  const check = (el: HTMLImageElement | null) => {
+    if (el && el.complete && el.naturalWidth) setLegacy(el.naturalWidth === BODY_WIDTH && el.naturalHeight === BODY_HEIGHT);
+  };
+  return { legacy, check, onLoad: (e: React.SyntheticEvent<HTMLImageElement>) => check(e.currentTarget) };
 }
 
-// GIFはcanvasに描くとアニメが止まるため、transformPartPixelsと同じ変換をCSSで行う。
-function GifLayer({ src, adjustment, width, height }: { src: string; adjustment?: PartAdjustment; width: number; height: number }) {
+// 調整後のパーツはCSSで変形して描く（GIFのアニメを止めず、スマホでもcanvas・CORSに依存しない）。
+// transformPartPixelsと同じ変換：基準点を原点に拡大縮小し、移動量だけずらす。
+function CssLayer({ src, adjustment, width, height }: { src: string; adjustment?: PartAdjustment; width: number; height: number }) {
   const unit = width / PART_WIDTH;
-  const [legacy, setLegacy] = useState<boolean | null>(null); // 64×96の旧形式かどうかは読み込み後に分かる
+  const { legacy, check, onLoad } = useLegacy();
+  const base = legacy ? { left: BODY_X * unit, top: BODY_Y * unit, width: BODY_WIDTH * unit, height: BODY_HEIGHT * unit } : { left: 0, top: 0, width, height };
+  const [ox, oy] = legacy ? [0, 0] : [BODY_X, BODY_Y]; // 基準点はボディ左上が原点。画像の左上からの位置に直す
   const style = adjustment ? {
-    transformOrigin: `${(adjustment.anchorX + BODY_X) * unit}px ${(adjustment.anchorY + BODY_Y) * unit}px`,
+    transformOrigin: `${(adjustment.anchorX + ox) * unit}px ${(adjustment.anchorY + oy) * unit}px`,
     transform: `translate(${adjustment.offsetX * unit}px, ${adjustment.offsetY * unit}px) scale(${adjustment.scaleX}, ${adjustment.scaleY})`,
   } : undefined;
   return (
     <span className="absolute inset-0 block overflow-hidden" style={{ width, height }}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={src} alt="" className="pixel-img absolute object-contain"
-        onLoad={(e) => setLegacy(e.currentTarget.naturalWidth === BODY_WIDTH && e.currentTarget.naturalHeight === BODY_HEIGHT)}
-        style={legacy ? { left: BODY_X * unit, top: BODY_Y * unit, width: BODY_WIDTH * unit, height: BODY_HEIGHT * unit, ...style, visibility: "visible" }
-          : { left: 0, top: 0, width, height, ...style, visibility: legacy === null ? "hidden" : "visible" }} />
+      <img ref={check} src={src} alt="" className="pixel-img absolute object-contain" onLoad={onLoad}
+        style={{ ...base, ...style, visibility: legacy === null ? "hidden" : "visible" }} />
     </span>
   );
 }
 
 function PartImage({ src, unit }: { src: string; unit: number }) {
-  const [legacy, setLegacy] = useState<boolean | null>(null);
+  const { legacy, check, onLoad } = useLegacy();
   return (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={src} alt="" className="pixel-img absolute"
-      onLoad={(e) => setLegacy(e.currentTarget.naturalWidth === BODY_WIDTH && e.currentTarget.naturalHeight === BODY_HEIGHT)}
-      style={legacy ? { left: BODY_X * unit, top: BODY_Y * unit, width: BODY_WIDTH * unit, height: BODY_HEIGHT * unit }
-        : { left: 0, top: 0, width: PART_WIDTH * unit, height: PART_HEIGHT * unit, visibility: legacy === null ? "hidden" : "visible" }} />
+    <img ref={check} src={src} alt="" className="pixel-img absolute" onLoad={onLoad}
+      style={{ ...(legacy ? { left: BODY_X * unit, top: BODY_Y * unit, width: BODY_WIDTH * unit, height: BODY_HEIGHT * unit } : { left: 0, top: 0, width: PART_WIDTH * unit, height: PART_HEIGHT * unit }), visibility: legacy === null ? "hidden" : "visible" }} />
   );
 }
 
@@ -107,13 +51,11 @@ export function Avatar({ layers, adjustments, scale = 3, full = false }: { layer
   const srcs = layers ?? ["/avatar/base_body.png"];
   return (
     <div className="relative" style={full ? { width: w, height: h } : { width: BODY_WIDTH * scale, height: BODY_HEIGHT * scale }}>
-      <div className="absolute" style={{ width: w, height: h, left: full ? 0 : -BODY_X * scale, top: full ? 0 : -BODY_Y * scale }}>
+      <div className="pointer-events-none absolute" style={{ width: w, height: h, left: full ? 0 : -BODY_X * scale, top: full ? 0 : -BODY_Y * scale }}>
       {srcs.map((src, i) => {
         const adjustment = src === "/avatar/base_body.png" ? undefined : adjustments?.[src];
-        if (isGifSrc(src)) return <GifLayer key={src + i} src={src} adjustment={adjustment} width={w} height={h} />;
-        if (adjustment && (adjustment.scaleX !== 1 || adjustment.scaleY !== 1 || adjustment.offsetX !== 0 || adjustment.offsetY !== 0)) {
-          return <AdjustedLayer key={src + i} src={src} adjustment={adjustment} width={w} height={h} />;
-        }
+        const adjusted = !!adjustment && (adjustment.scaleX !== 1 || adjustment.scaleY !== 1 || adjustment.offsetX !== 0 || adjustment.offsetY !== 0);
+        if (isGifSrc(src) || adjusted) return <CssLayer key={src + i} src={src} adjustment={adjusted ? adjustment : undefined} width={w} height={h} />;
         return <PartImage key={src + i} src={src} unit={scale} />;
       })}
       </div>

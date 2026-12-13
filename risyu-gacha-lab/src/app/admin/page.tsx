@@ -111,7 +111,7 @@ export default function Admin() {
                 {[100, 500, 1000, 10000].map((n) => <button key={n} className="btn btn-white px-3 py-1 text-sm" disabled={!reason.trim()} onClick={() => grant(u.id, n)}>+{n.toLocaleString()}</button>)}
                 <input className={`${field} w-24`} inputMode="numeric" placeholder="任意" value={amount[u.id] ?? ""} onChange={(e) => setAmount({ ...amount, [u.id]: e.target.value })} />
                 <button className="btn btn-pink px-3 py-1 text-sm" disabled={!reason.trim()} onClick={() => grant(u.id, parseInt(amount[u.id] ?? "", 10))}>付与</button>
-                <button className="btn btn-white px-3 py-1 text-sm" onClick={() => resetUser(u.id, u.nickname)}>初期化</button>
+                <button className="btn btn-white px-3 py-1 text-sm" onClick={() => resetUser(u.id, u.nickname)}>チケット・所持品・装備を初期化</button>
               </div>
             </div>
           ))}
