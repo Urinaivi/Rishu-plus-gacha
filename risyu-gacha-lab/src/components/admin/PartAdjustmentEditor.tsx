@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/Avatar";
-import { defaultPartAdjustment, BODY_X, BODY_Y, MAX_OFFSET, PART_HEIGHT, PART_WIDTH } from "@/lib/avatar/adjustment";
+import { defaultPartAdjustment, MAX_OFFSET } from "@/lib/avatar/adjustment";
 import type { Category, PartAdjustment } from "@/lib/gacha/engine";
 
 function Control({ label, value, min, max, step, onChange }: {
@@ -69,8 +69,6 @@ export function PartAdjustmentEditor({ category, name, src, value, onChange }: {
               onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={stopDrag} onPointerCancel={stopDrag}>
               <div className="relative">
                 <Avatar full scale={scale} layers={["/avatar/base_body.png", src]} adjustments={{ [src]: value }} />
-                <span aria-hidden="true" className="pointer-events-none absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-sky-600 shadow"
-                  style={{ left: (value.anchorX + BODY_X) * scale, top: (value.anchorY + BODY_Y) * scale }} />
               </div>
             </div>
           </div>
@@ -78,15 +76,12 @@ export function PartAdjustmentEditor({ category, name, src, value, onChange }: {
       ) : <p className="text-xs opacity-70">画像を登録すると、ボディに重ねたプレビューを表示します。</p>}
       <Control label="全体倍率（縦横を同じ値に設定）" value={uniformScale} min={0.1} max={4} step={0.05}
         onChange={(next) => onChange({ ...value, scaleX: next, scaleY: next })} />
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
         <Control label="横方向の倍率" value={value.scaleX} min={0.1} max={4} step={0.05} onChange={(next) => update("scaleX", next)} />
         <Control label="縦方向の倍率" value={value.scaleY} min={0.1} max={4} step={0.05} onChange={(next) => update("scaleY", next)} />
         <Control label="X移動（px）" value={value.offsetX} min={-MAX_OFFSET} max={MAX_OFFSET} step={1} onChange={(next) => update("offsetX", next)} />
         <Control label="Y移動（px）" value={value.offsetY} min={-MAX_OFFSET} max={MAX_OFFSET} step={1} onChange={(next) => update("offsetY", next)} />
-        <Control label="基準点X（元画像px）" value={value.anchorX} min={-BODY_X} max={PART_WIDTH - BODY_X} step={1} onChange={(next) => update("anchorX", next)} />
-        <Control label="基準点Y（元画像px）" value={value.anchorY} min={-BODY_Y} max={PART_HEIGHT - BODY_Y} step={1} onChange={(next) => update("anchorY", next)} />
       </div>
-      <p className="text-xs opacity-70">基準点はボディ左上を原点にした座標です（ボディの外側はマイナスや64・96超えの値）。倍率変更時も基準点を保ちます。配置できる範囲は、ボディの周りの余白を含む132×136です。</p>
     </section>
   );
 }

@@ -2,16 +2,18 @@
 import { useState } from "react";
 import { sb } from "@/lib/supabase/client";
 import { useCatalog } from "@/lib/catalog";
-import { field, fromLocalInput, toLocalInput } from "./common";
+import { field, fromLocalInput, rid, toLocalInput } from "./common";
 import { AdminModal } from "./AdminModal";
+import { CoverImageField } from "./CoverImageField";
+import { imageUrlOf } from "@/lib/catalog";
 
 interface Form { id: string; isNew: boolean; name: string; description: string; kind: "event" | "permanent"; starts: string; ends: string; published: boolean; sort: number; imagePath: string | null }
-const blank = (): Form => ({ id: "", isNew: true, name: "", description: "", kind: "event", starts: toLocalInput(new Date().toISOString()), ends: "", published: false, sort: 0, imagePath: null });
+const blank = (): Form => ({ id: `theme-${rid()}`, isNew: true, name: "", description: "", kind: "event", starts: toLocalInput(new Date().toISOString()), ends: "", published: false, sort: 0, imagePath: null });
 
 export function ThemesEditor({ onMsg }: { onMsg: (m: string) => void }) {
   const { themes, reload } = useCatalog();
   const [f, setF] = useState<Form | null>(null);
-  const [img, setImg] = useState<File | null>(null);
+  const [img, setImg] = useState<Blob | null>(null); // 切り取り済みの表紙画像
   const ended = (iso: string | null) => !!iso && new Date(iso) < new Date();
 
   const edit = (t: (typeof themes)[number], i: number) => {
@@ -20,13 +22,12 @@ export function ThemesEditor({ onMsg }: { onMsg: (m: string) => void }) {
   };
   const save = async () => {
     if (!f) return;
-    if (!/^[a-z0-9-]{2,30}$/.test(f.id)) return onMsg("IDは半角英小文字・数字・ハイフン（2〜30文字）にしてください");
     if (!f.name.trim()) return onMsg("テーマ名を入力してください");
     if (f.ends && f.starts && new Date(f.ends) <= new Date(f.starts)) return onMsg("終了日時は開始日時より後にしてください");
     let imagePath = f.imagePath;
     if (img) {
-      if (!["image/png", "image/jpeg", "image/webp"].includes(img.type) || img.size > 2 * 1024 * 1024) return onMsg("メイン画像はPNG/JPEG/WebP・2MB以下にしてください");
-      imagePath = `themes/${f.id}-${Date.now()}.${img.type.split("/")[1]}`;
+      if (img.size > 2 * 1024 * 1024) return onMsg("メイン画像が大きすぎます（2MBまで）");
+      imagePath = `themes/${f.id}-${Date.now()}.jpg`;
       const up = await sb().storage.from("parts").upload(imagePath, img, { contentType: img.type });
       if (up.error) return onMsg(`画像のアップロードに失敗：${up.error.message}`);
     }
@@ -78,14 +79,13 @@ export function ThemesEditor({ onMsg }: { onMsg: (m: string) => void }) {
       ))}
       {f && (
         <AdminModal title={f.isNew ? "テーマを追加" : "テーマを編集"} onClose={() => { setF(null); setImg(null); }}>
-          <input className={field} placeholder="ID（例: spring-2027）" value={f.id} disabled={!f.isNew} onChange={(e) => setF({ ...f, id: e.target.value })} />
           <input className={field} placeholder="テーマ名" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
           <input className={field} placeholder="説明" value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} />
           <select className={field} value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as Form["kind"] })}><option value="event">イベント</option><option value="permanent">常設</option></select>
           <label className="block text-xs">開始日時<input type="datetime-local" className={field} disabled={lock} value={f.starts} onChange={(e) => setF({ ...f, starts: e.target.value })} /></label>
           <label className="block text-xs">終了日時（空欄＝無期限）<input type="datetime-local" className={field} disabled={lock} value={f.ends} onChange={(e) => setF({ ...f, ends: e.target.value })} /></label>
           {lock && <p className="text-xs text-berry">終了済みのテーマは再開催できません（日時は変更不可）</p>}
-          <label className="block text-xs">メイン画像（任意・PNG/JPEG/WebP・2MB以下。表示は常に16:9に切り抜かれるので16:9の画像がおすすめ）<input type="file" accept="image/png,image/jpeg,image/webp" className="block min-h-11 w-full" onChange={(e) => setImg(e.target.files?.[0] ?? null)} /></label>
+          <CoverImageField key={f.id} currentUrl={imageUrlOf(f.imagePath)} onBlob={setImg} />
           <label className="flex items-center gap-2"><input type="checkbox" className="size-5" checked={f.published} onChange={(e) => setF({ ...f, published: e.target.checked })} />公開する</label>
           <label className="block text-xs">表示順<input type="number" className={field} value={f.sort} onChange={(e) => setF({ ...f, sort: Number(e.target.value) })} /></label>
           <button className="btn btn-pink w-full" onClick={save}>保存</button>

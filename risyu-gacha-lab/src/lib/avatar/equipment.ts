@@ -53,18 +53,16 @@ export function toggleItem(eq: Equipment, item: Item): { eq: Equipment; error?: 
     return { eq: { ...eq, acc: [...eq.acc, item.id] } };
   }
   const slots = { ...eq.slots };
-  if (slots[item.category] === item.id) delete slots[item.category]; else slots[item.category] = item.id;
+  if (slots[item.category] === item.id) delete slots[item.category]; else {
+    slots[item.category] = item.id;
+    // ワンピースとトップス・ボトムスは同時に着られない：あとから着た方を残し、もう一方を外す
+    if (item.category === "onepiece") { delete slots.top; delete slots.bottom; }
+    if (item.category === "top" || item.category === "bottom") delete slots.onepiece;
+  }
   return { eq: { ...eq, slots } };
 }
-/** ガチャ画面の試着。ワンピース中にトップス/ボトムスを選んだら、隠れないようワンピースを外す。 */
-export function tryOn(eq: Equipment, item: Item): { eq: Equipment; error?: string } {
-  if ((item.category === "top" || item.category === "bottom") && eq.slots.onepiece) {
-    const slots = { ...eq.slots }; delete slots.onepiece;
-    if (slots[item.category] === item.id) return { eq: { ...eq, slots } };
-    return toggleItem({ ...eq, slots }, item);
-  }
-  return toggleItem(eq, item);
-}
+/** ガチャ画面の試着も、通常の着せ替えと同じルール。 */
+export const tryOn = toggleItem;
 export function isEquipped(eq: Equipment, id: string) { return eq.acc.includes(id) || Object.values(eq.slots).includes(id); }
 export function equippedIds(eq: Equipment): string[] { return [...Object.values(eq.slots).filter(Boolean) as string[], ...eq.acc]; }
 
@@ -72,7 +70,7 @@ export function equippedIds(eq: Equipment): string[] { return [...Object.values(
 export function layerUrls(eq: Equipment, get: (id: string) => Item | undefined): string[] {
   const s = eq.slots, hide = !!s.onepiece;
   const url = (id?: string) => (id ? get(id)?.imageUrl : undefined);
-  const entries: { order: number; tie: number; url: string }[] = [
+  const entries: { order: number; tie: number; url: string; acc?: number }[] = [
     { order: BASE_BODY_LAYER, tie: -1, url: "/avatar/base_body.png" },
   ];
   const ids = [...Object.values(s).filter(Boolean) as string[], ...eq.acc];
@@ -85,9 +83,15 @@ export function layerUrls(eq: Equipment, get: (id: string) => Item | undefined):
       order: item.layerOrder ?? defaultLayerOrder(item.category),
       tie,
       url: item.imageUrl,
+      acc: eq.acc.indexOf(id) >= 0 ? eq.acc.indexOf(id) : undefined,
     });
   }
   entries.sort((a, b) => a.order - b.order || a.tie - b.tie);
+  // アクセサリーどうしは「着けた順」：最初に着けたものが奥、最後に着けたものが手前。
+  // アクセサリーが占める重ね位置はそのままに、着けた順に割り当て直す。
+  const accSlots = entries.map((e, i) => (e.acc !== undefined ? i : -1)).filter((i) => i >= 0);
+  const byWear = accSlots.map((i) => entries[i]).sort((a, b) => a.acc! - b.acc!);
+  accSlots.forEach((slot, k) => { entries[slot] = byWear[k]; });
   return entries.map((entry) => entry.url);
 }
 
@@ -97,12 +101,4 @@ export function layerAdjustments(eq: Equipment, get: (id: string) => Item | unde
     const item = get(id);
     return item?.imageUrl ? [[item.imageUrl, item.adjustment ?? defaultPartAdjustment(item.category, item.name)]] : [];
   }));
-}
-
-/** アクセサリーの重ね順を1つ入れ替える。accの後ろほど手前に描画される。 */
-export function moveAcc(eq: Equipment, id: string, dir: "front" | "back"): Equipment {
-  const i = eq.acc.indexOf(id), j = dir === "front" ? i + 1 : i - 1;
-  if (i < 0 || j < 0 || j >= eq.acc.length) return eq;
-  const acc = [...eq.acc]; [acc[i], acc[j]] = [acc[j], acc[i]];
-  return { ...eq, acc };
 }

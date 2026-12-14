@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cropRgba, dragRect, zoomView, restoreRect, removeBackground, detectBackground } from "../src/lib/crop.ts";
+import { cropRgba, dragRect, maxAspectRect, zoomView, restoreRect, removeBackground, detectBackground } from "../src/lib/crop.ts";
 
 const full = { x: 0, y: 0, w: 100, h: 50 };
 test("角をドラッグすると縦横比が自由に変わり、1px未満や画像外にならない", () => {
@@ -72,4 +72,20 @@ test("背景透過：許容値が大きいほど近い色も消える", () => {
   assert.equal(alphaAt(removeBackground(img, { color: [255, 255, 255], tolerance: 5, contiguous: false }), 1, 0), 255);
   assert.equal(alphaAt(removeBackground(img, { color: [255, 255, 255], tolerance: 15, contiguous: false }), 1, 0), 0);
   assert.equal(detectBackground({ width: 1, height: 1, data: new Uint8ClampedArray([1, 2, 3, 0]) }), null);
+});
+
+test("縦横比を固定したまま角をドラッグでき、画像の外には出ない", () => {
+  const start = { x: 10, y: 10, w: 160, h: 90 };
+  const r = dragRect(start, "se", 32, 0, 400, 300, undefined, 16 / 9);
+  assert.deepEqual({ x: r.x, y: r.y }, { x: 10, y: 10 });
+  assert.ok(Math.abs(r.w / r.h - 16 / 9) < 0.03 && r.w === 192);
+  const edge = dragRect(start, "se", 9999, 9999, 400, 300, undefined, 16 / 9); // 範囲いっぱいまで
+  assert.ok(edge.x + edge.w <= 400 && edge.y + edge.h <= 300 && Math.abs(edge.w / edge.h - 16 / 9) < 0.03);
+  const side = dragRect({ ...start, x: 100 }, "s", 0, 18, 400, 300, undefined, 16 / 9); // 下辺だけでも比率は保つ
+  assert.ok(Math.abs(side.w / side.h - 16 / 9) < 0.05 && side.h === 108);
+});
+
+test("縦横比つきの最大の枠は画像の中央に置かれる", () => {
+  assert.deepEqual(maxAspectRect(1600, 1600, 16 / 9), { x: 0, y: 350, w: 1600, h: 900 });
+  assert.deepEqual(maxAspectRect(800, 200, 16 / 9), { x: 222, y: 0, w: 356, h: 200 });
 });
