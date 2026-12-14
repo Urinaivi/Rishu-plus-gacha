@@ -46,6 +46,12 @@ body { background: radial-gradient(circle at 20% 0%, #FFE3EC 0, transparent 45%)
 
 /* ===== ガチャホーム ===== */
 .gacha-home-header { display:flex; align-items:center; justify-content:space-between; min-height:58px; }
+.gacha-title { flex:1 1 0; min-width:0; max-width:250px; line-height:0; }
+.gacha-title img { width:100%; height:auto; }
+.currency-ticket { height:22px; width:auto; }
+.currency-pill { flex:none; white-space:nowrap; gap:5px; padding:6px 11px 6px 9px; }
+.currency-pill small { font-size:10px; font-weight:800; }
+.home-menu-icon img { height:30px; width:30px; object-fit:contain; }
 .gacha-kicker { margin-bottom:2px; color:#A875A0; font-size:9px; font-weight:800; letter-spacing:.16em; }
 .currency-pill { display:flex; align-items:center; gap:7px; min-height:44px; border:2px solid #F7A8C4; border-radius:999px; background:rgba(255,255,255,.92); padding:8px 12px 8px 9px; color:#C2527F; box-shadow:0 3px 0 #F7A8C4; }
 .currency-gem { display:grid; height:29px; width:29px; place-items:center; border-radius:50%; background:linear-gradient(145deg,#DDF5FF,#AFA0EA); color:#fff; text-shadow:0 1px #6E65A8; font-size:13px; }

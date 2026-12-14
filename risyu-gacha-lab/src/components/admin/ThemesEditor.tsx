@@ -85,7 +85,7 @@ export function ThemesEditor({ onMsg }: { onMsg: (m: string) => void }) {
           <label className="block text-xs">開始日時<input type="datetime-local" className={field} disabled={lock} value={f.starts} onChange={(e) => setF({ ...f, starts: e.target.value })} /></label>
           <label className="block text-xs">終了日時（空欄＝無期限）<input type="datetime-local" className={field} disabled={lock} value={f.ends} onChange={(e) => setF({ ...f, ends: e.target.value })} /></label>
           {lock && <p className="text-xs text-berry">終了済みのテーマは再開催できません（日時は変更不可）</p>}
-          <label className="block text-xs">メイン画像（任意・PNG/JPEG/WebP・2MB以下）<input type="file" accept="image/png,image/jpeg,image/webp" className="block min-h-11 w-full" onChange={(e) => setImg(e.target.files?.[0] ?? null)} /></label>
+          <label className="block text-xs">メイン画像（任意・PNG/JPEG/WebP・2MB以下。表示は常に16:9に切り抜かれるので16:9の画像がおすすめ）<input type="file" accept="image/png,image/jpeg,image/webp" className="block min-h-11 w-full" onChange={(e) => setImg(e.target.files?.[0] ?? null)} /></label>
           <label className="flex items-center gap-2"><input type="checkbox" className="size-5" checked={f.published} onChange={(e) => setF({ ...f, published: e.target.checked })} />公開する</label>
           <label className="block text-xs">表示順<input type="number" className={field} value={f.sort} onChange={(e) => setF({ ...f, sort: Number(e.target.value) })} /></label>
           <button className="btn btn-pink w-full" onClick={save}>保存</button>

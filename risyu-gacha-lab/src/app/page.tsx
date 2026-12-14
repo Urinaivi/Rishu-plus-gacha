@@ -1,4 +1,5 @@
 "use client";
+import { ticketText } from "@/lib/currency";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/lib/supabase/auth";
@@ -62,13 +63,10 @@ export default function Home() {
   return (
     <main className="gacha-home space-y-5">
       <header className="gacha-home-header">
-        <div>
-          <p className="gacha-kicker">YUME-KAWA GACHAROOM</p>
-          <h1 className="font-pixel text-[26px] leading-tight text-berry">Risyuガチャ</h1>
-        </div>
-        <div className="currency-pill" aria-label={`所持コイン ${state.coins.toLocaleString()}pt`}>
-          <span className="currency-gem" aria-hidden="true">◆</span>
-          <b>{state.coins.toLocaleString()}</b>
+        <h1 className="gacha-title"><img src="/ui/title.png" alt="Risyu+ ガチャ" /></h1>
+        <div className="currency-pill" aria-label={`所持チケット ${ticketText(state.coins)}`}>
+          <img src="/ui/ticket.png" alt="" aria-hidden="true" className="currency-ticket" />
+          <b>{state.coins.toLocaleString()}</b><small>チケット</small>
         </div>
       </header>
 
@@ -105,20 +103,20 @@ export default function Home() {
         </div>
         <div className="home-menu-grid">
           <Link href="/gacha" className="home-menu-card">
-            <span className="home-menu-icon">🎁</span><span>ガチャ</span>
+            <span className="home-menu-icon"><img src="/ui/gacha.png" alt="" aria-hidden="true" className="" /></span><span>ガチャ</span>
           </Link>
           <Link href="/dress" className="home-menu-card">
-            <span className="home-menu-icon">👗</span><span>お着換え</span>
+            <span className="home-menu-icon"><img src="/ui/dress.png" alt="" aria-hidden="true" className="" /></span><span>お着換え</span>
           </Link>
           <Link href="/dex" className="home-menu-card">
-            <span className="home-menu-icon">📖</span><span>図鑑</span>
+            <span className="home-menu-icon"><img src="/ui/dex.png" alt="" aria-hidden="true" className="" /></span><span>図鑑</span>
           </Link>
           <Link href="/album" className="home-menu-card">
-            <span className="home-menu-icon">🖼️</span><span>アルバム</span>
+            <span className="home-menu-icon"><img src="/ui/album.png" alt="" aria-hidden="true" className="" /></span><span>アルバム</span>
           </Link>
           {isAdmin && (
             <Link href="/admin" className="home-menu-card home-menu-admin">
-              <span className="home-menu-icon">🛠️</span><span>管理者メニュー</span>
+              <span className="home-menu-icon"><img src="/ui/admin.png" alt="" aria-hidden="true" className="" /></span><span>管理者メニュー</span>
             </Link>
           )}
         </div>

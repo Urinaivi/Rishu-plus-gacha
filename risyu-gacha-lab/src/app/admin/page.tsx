@@ -1,4 +1,6 @@
 "use client";
+import { Tickets } from "@/components/Ticket";
+import { ticketText } from "@/lib/currency";
 import { useCallback, useEffect, useState } from "react";
 import { sb, supabaseConfigured } from "@/lib/supabase/client";
 import { useAuth } from "@/lib/supabase/auth";
@@ -49,7 +51,7 @@ export default function Admin() {
   const grant = async (id: string, n: number) => {
     if (!n) return;
     const { error } = await sb().rpc("admin_grant_coins", { p_user: id, p_amount: n, p_reason: reason });
-    setMsg(error ? `付与に失敗：${error.message}` : `${n.toLocaleString()}pt を付与しました`); load();
+    setMsg(error ? `付与に失敗：${error.message}` : `${ticketText(n)}を付与しました`); load();
   };
   const saveRates = async () => {
     if (!rates || !ratesValid(rates.normal) || !ratesValid(rates.guaranteed)) return;
@@ -78,7 +80,7 @@ export default function Admin() {
     setMsg(error ? `失敗：${error.message}` : `テスト記録を${data}件削除しました`);
   };
   const resetUser = async (id: string, name: string) => {
-    if (!confirm(`${name}さんのガチャデータ（コイン・所持・履歴・天井・装備）を初期状態に戻します。元に戻せません。よろしいですか？`)) return;
+    if (!confirm(`${name}さんのガチャデータ（チケット・所持・履歴・天井・装備）を初期状態に戻します。元に戻せません。よろしいですか？`)) return;
     const { error } = await sb().rpc("admin_reset_user", { p_user: id });
     setMsg(error ? `失敗：${error.message}` : `${name}さんのデータを初期化しました`); load();
   };
@@ -88,7 +90,7 @@ export default function Admin() {
       <h1 className="text-xl font-bold">管理画面</h1>
       <nav className="grid grid-cols-2 gap-2 md:grid-cols-4" aria-label="管理タブ">
         {([
-          ["users", "ユーザ・コイン"],
+          ["users", "ユーザ・チケット"],
           ["test", "テスト"],
           ["themes", "テーマ管理"],
           ["items", "アイテム管理"],
@@ -100,11 +102,11 @@ export default function Admin() {
 
       {tab === "users" && (
         <section className="space-y-2">
-          <h2 className="font-bold">ユーザー・コイン</h2>
+          <h2 className="font-bold">ユーザー・チケット</h2>
           <input className={`${field} w-full`} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="付与理由（必須）" />
           {users.map((u) => (
             <div key={u.id} className="card space-y-2 p-3 text-sm">
-              <div className="flex justify-between"><b>{u.nickname}{u.role === "admin" ? "（管理者）" : ""}</b><span>💎{u.coins.toLocaleString()}　天井{u.pity_count}/100</span></div>
+              <div className="flex justify-between"><b>{u.nickname}{u.role === "admin" ? "（管理者）" : ""}</b><span><Tickets n={u.coins} />　天井{u.pity_count}/100</span></div>
               <div className="flex flex-wrap gap-2">
                 {[100, 500, 1000, 10000].map((n) => <button key={n} className="btn btn-white px-3 py-1 text-sm" disabled={!reason.trim()} onClick={() => grant(u.id, n)}>+{n.toLocaleString()}</button>)}
                 <input className={`${field} w-24`} inputMode="numeric" placeholder="任意" value={amount[u.id] ?? ""} onChange={(e) => setAmount({ ...amount, [u.id]: e.target.value })} />

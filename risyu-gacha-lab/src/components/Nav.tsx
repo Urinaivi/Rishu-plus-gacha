@@ -1,8 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useAuth } from "@/lib/supabase/auth";
-const NAV = [["/", "ホーム", "🏠"], ["/gacha", "ガチャ", "🎁"], ["/dress", "着せ替え", "👗"], ["/dex", "図鑑", "📖"], ["/history", "履歴", "📜"]] as const;
-const ADMIN = ["/admin", "管理", "🛠"] as const;
+const NAV = [["/", "ホーム", "🏠"], ["/gacha", "ガチャ", "/ui/gacha.png"], ["/dress", "着せ替え", "/ui/dress.png"], ["/dex", "図鑑", "/ui/dex.png"], ["/history", "履歴", "📜"]] as const;
+const ADMIN = ["/admin", "管理", "/ui/admin.png"] as const;
 
 export function Nav() {
   const { isAdmin } = useAuth();
@@ -16,7 +16,7 @@ export function Nav() {
     <nav className="fixed inset-x-0 bottom-0 border-t-2 border-rose bg-white/95 pb-[env(safe-area-inset-bottom)]">
       <ul className="mx-auto flex max-w-md justify-around md:max-w-2xl">
         {items.map(([href, label, icon]) => (
-          <li key={href}><Link href={href} onClick={guard} className="flex min-h-14 min-w-14 flex-col items-center justify-center text-[11px] font-bold text-berry"><span className="text-xl">{icon}</span>{label}</Link></li>
+          <li key={href}><Link href={href} onClick={guard} className="flex min-h-14 min-w-14 flex-col items-center justify-center text-[11px] font-bold text-berry">{icon.startsWith("/") ? <img src={icon} alt="" aria-hidden="true" className="h-6 w-6 object-contain" /> : <span className="text-xl">{icon}</span>}{label}</Link></li>
         ))}
       </ul>
     </nav>
